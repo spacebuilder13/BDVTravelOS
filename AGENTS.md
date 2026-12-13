@@ -13,7 +13,7 @@ One kind of change per pull request. Use the PR template. Note deploy impact for
 
 ## Pull request diagrams (PR Lens)
 
-`main` is production. Never push or merge to it. One task per branch: `utsav/<slug>` on Cursor, `harsh/<slug>` in Claude Code, `codex/<slug>` in Codex. A merge needs one approving review from someone other than the author.
+`main` is production. Never push or merge to it. One task per branch: `utsav/<slug>` on Cursor, `harsh/<slug>` in Claude Code, `codex/<slug>` in Codex, `yash/<slug>` in Claude Code. A merge needs one approving review from someone other than the author.
 
 Every pull request carries a PR Lens diagram. Before opening or updating a PR:
 
