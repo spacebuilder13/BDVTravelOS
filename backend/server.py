@@ -827,9 +827,17 @@ async def get_dashboard_stats(current_user: dict = Depends(get_current_user)):
     service_types = ["Tour", "Flight", "Visa", "Passport", "Insurance"]
     services = {st: await db.enquiries.count_documents({"service_type": st}) for st in service_types}
     activities = await db.activity_log.find({}, {"_id": 0}).sort("created_at", -1).limit(10).to_list(10)
+    # Revenue tile = INR actually received from clients this calendar month
+    # (receipts, not quoted value). Non-INR receipts are left out rather than
+    # converted at a guessed rate.
+    revenue = 0.0
+    async for p in db.client_payments.find(
+        {"paid_on": {"$gte": month_start[:10]}, "currency": "INR"}, {"_id": 0, "amount": 1}
+    ):
+        revenue += float(p.get("amount") or 0)
     return {
         "total_leads_month": total_leads, "conversions": conversions,
-        "active_bookings": active_bookings, "revenue": 0,
+        "active_bookings": active_bookings, "revenue": round(revenue, 2),
         "pipeline_breakdown": pipeline, "service_breakdown": services,
         "recent_activity": [serialize_doc(a) for a in activities]
     }
@@ -885,7 +893,8 @@ async def get_dashboard_alerts(current_user: dict = Depends(get_current_user)):
         "departures": [serialize_doc(d) for d in departures],
         "passport_expiries": [serialize_doc(p) for p in passports],
         "visa_appointments": [serialize_doc(v) for v in visa_apps],
-        "overdue_payments": [], "wa_unread": wa_unread, "insurance_renewals": [],
+        "overdue_payments": [r for r in await _outstanding_quotes() if r["flag"]][:20],
+        "wa_unread": wa_unread, "insurance_renewals": [],
         "followups_due_today": [serialize_doc(f) for f in followups_due],
         "followups_overdue": [serialize_doc(f) for f in followups_overdue]
     }
@@ -1457,12 +1466,19 @@ async def update_quote(quote_id: str, quote: QuoteCreate, current_user: dict = D
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
     await db.quotes.update_one({"id": quote_id}, {"$set": update_data})
+    # The total may have changed, so the client's balance must follow it
+    await _refresh_quote_payment_totals(quote_id)
     updated = await db.quotes.find_one({"id": quote_id}, {"_id": 0})
     return serialize_doc(updated)
 
 
 @api_router.delete("/quotes/{quote_id}")
 async def delete_quote(quote_id: str, current_user: dict = Depends(get_current_user)):
+    if await db.client_payments.count_documents({"quote_id": quote_id}) > 0:
+        raise HTTPException(
+            status_code=409,
+            detail="This quote has client payments recorded. Remove the payments first (admin or accounts) before deleting it.",
+        )
     result = await db.quotes.delete_one({"id": quote_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Quote not found")
@@ -1513,6 +1529,232 @@ async def export_quote_excel(quote_id: str, current_user: dict = Depends(get_cur
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'}
     )
+
+
+# ── Client Payments (receipts against a quote) ─────────────────────────────
+# Every rupee/pound a client pays is recorded as a receipt in
+# `client_payments`, keyed by quote_id. The quote carries cached totals
+# (amount_received, balance_due) so lists and the dashboard can read them
+# without summing receipts each time. Totals are recomputed from the receipts
+# on every change, never incremented, so they cannot drift.
+
+PAYMENT_METHODS = ["Cash", "UPI", "NEFT/RTGS/IMPS", "Cheque", "Card", "Bank Transfer (Intl)", "Other"]
+PAYMENT_DELETE_ROLES = {"admin", "accounts"}
+
+
+class ClientPaymentCreate(BaseModel):
+    amount: float
+    paid_on: Optional[str] = None          # YYYY-MM-DD, defaults to today
+    method: str = "UPI"
+    reference: Optional[str] = None        # UTR / cheque no / txn id
+    notes: Optional[str] = None
+
+
+class BalanceDueUpdate(BaseModel):
+    balance_due_date: Optional[str] = None  # YYYY-MM-DD; None clears it
+
+
+async def _refresh_quote_payment_totals(quote_id: str) -> Optional[dict]:
+    """Recompute amount_received / balance_due on the quote from its receipts."""
+    qt = await db.quotes.find_one({"id": quote_id}, {"_id": 0})
+    if not qt:
+        return None
+    payments = await db.client_payments.find({"quote_id": quote_id}, {"_id": 0, "amount": 1}).to_list(1000)
+    received = round(sum(float(p.get("amount") or 0) for p in payments), 2)
+    grand_total = round(float(qt.get("grand_total_base") or 0), 2)
+    balance = round(grand_total - received, 2)
+    if received <= 0:
+        payment_status = "Unpaid"
+    elif balance > 0:
+        payment_status = "Part paid"
+    elif balance == 0:
+        payment_status = "Paid"
+    else:
+        payment_status = "Overpaid"
+    await db.quotes.update_one(
+        {"id": quote_id},
+        {"$set": {
+            "amount_received": received,
+            "balance_due": balance,
+            "payment_status": payment_status,
+        }},
+    )
+    qt.update({"amount_received": received, "balance_due": balance, "payment_status": payment_status})
+    return qt
+
+
+def _payment_summary(qt: dict, payments: List[dict]) -> dict:
+    return {
+        "quote_id": qt["id"],
+        "quote_no": qt.get("quote_no"),
+        "currency": qt.get("base_currency", "INR"),
+        "grand_total": round(float(qt.get("grand_total_base") or 0), 2),
+        "amount_received": qt.get("amount_received", 0),
+        "balance_due": qt.get("balance_due", qt.get("grand_total_base", 0)),
+        "payment_status": qt.get("payment_status", "Unpaid"),
+        "balance_due_date": qt.get("balance_due_date"),
+        "payments": [serialize_doc(p) for p in payments],
+    }
+
+
+@api_router.get("/quotes/{quote_id}/payments")
+async def list_quote_payments(quote_id: str, current_user: dict = Depends(get_current_user)):
+    qt = await _refresh_quote_payment_totals(quote_id)
+    if not qt:
+        raise HTTPException(status_code=404, detail="Quote not found")
+    payments = await db.client_payments.find({"quote_id": quote_id}, {"_id": 0}).sort("paid_on", 1).to_list(1000)
+    return _payment_summary(qt, payments)
+
+
+@api_router.post("/quotes/{quote_id}/payments")
+async def add_quote_payment(
+    quote_id: str, body: ClientPaymentCreate, current_user: dict = Depends(get_current_user)
+):
+    qt = await db.quotes.find_one({"id": quote_id}, {"_id": 0})
+    if not qt:
+        raise HTTPException(status_code=404, detail="Quote not found")
+    if body.amount is None or body.amount <= 0:
+        raise HTTPException(status_code=400, detail="Amount must be more than zero")
+    if body.method not in PAYMENT_METHODS:
+        raise HTTPException(status_code=400, detail=f"Invalid method. Must be one of: {PAYMENT_METHODS}")
+    paid_on = body.paid_on or datetime.now(timezone.utc).date().isoformat()
+    try:
+        datetime.strptime(paid_on, "%Y-%m-%d")
+    except ValueError:
+        raise HTTPException(status_code=400, detail="paid_on must be YYYY-MM-DD")
+    now = datetime.now(timezone.utc).isoformat()
+    doc = {
+        "id": str(uuid.uuid4()),
+        "quote_id": quote_id,
+        "quote_no": qt.get("quote_no"),
+        "enquiry_id": qt.get("enquiry_id"),
+        "client_id": qt.get("client_id"),
+        "client_name": qt.get("client_name"),
+        "amount": round(float(body.amount), 2),
+        "currency": qt.get("base_currency", "INR"),
+        "paid_on": paid_on,
+        "method": body.method,
+        "reference": (body.reference or "").strip(),
+        "notes": (body.notes or "").strip(),
+        "recorded_by": current_user["name"],
+        "recorded_by_staff_id": current_user["id"],
+        "created_at": now,
+    }
+    await db.client_payments.insert_one(doc)
+    await db.activity_log.insert_one({
+        "id": str(uuid.uuid4()), "entity_type": "quote", "entity_id": quote_id,
+        "action": "payment_received",
+        "details": f"{doc['currency']} {doc['amount']:,.2f} received ({doc['method']}) on {qt.get('quote_no')}",
+        "user_name": current_user["name"], "created_at": now,
+    })
+    qt = await _refresh_quote_payment_totals(quote_id)
+    payments = await db.client_payments.find({"quote_id": quote_id}, {"_id": 0}).sort("paid_on", 1).to_list(1000)
+    return _payment_summary(qt, payments)
+
+
+@api_router.delete("/quotes/{quote_id}/payments/{payment_id}")
+async def delete_quote_payment(
+    quote_id: str, payment_id: str, current_user: dict = Depends(get_current_user)
+):
+    if current_user.get("role") not in PAYMENT_DELETE_ROLES:
+        raise HTTPException(status_code=403, detail="Only admin or accounts can remove a payment")
+    pay = await db.client_payments.find_one({"id": payment_id, "quote_id": quote_id}, {"_id": 0})
+    if not pay:
+        raise HTTPException(status_code=404, detail="Payment not found")
+    await db.client_payments.delete_one({"id": payment_id, "quote_id": quote_id})
+    await db.activity_log.insert_one({
+        "id": str(uuid.uuid4()), "entity_type": "quote", "entity_id": quote_id,
+        "action": "payment_removed",
+        "details": (
+            f"Removed {pay.get('currency')} {float(pay.get('amount') or 0):,.2f} "
+            f"({pay.get('method')}, {pay.get('paid_on')}, ref {pay.get('reference') or '—'}) "
+            f"recorded by {pay.get('recorded_by')} on {pay.get('quote_no')}"
+        ),
+        "user_name": current_user["name"], "created_at": datetime.now(timezone.utc).isoformat(),
+    })
+    qt = await _refresh_quote_payment_totals(quote_id)
+    payments = await db.client_payments.find({"quote_id": quote_id}, {"_id": 0}).sort("paid_on", 1).to_list(1000)
+    return _payment_summary(qt, payments)
+
+
+@api_router.patch("/quotes/{quote_id}/balance-due")
+async def set_quote_balance_due(
+    quote_id: str, body: BalanceDueUpdate, current_user: dict = Depends(get_current_user)
+):
+    if body.balance_due_date:
+        try:
+            datetime.strptime(body.balance_due_date, "%Y-%m-%d")
+        except ValueError:
+            raise HTTPException(status_code=400, detail="balance_due_date must be YYYY-MM-DD")
+    result = await db.quotes.update_one(
+        {"id": quote_id},
+        {"$set": {"balance_due_date": body.balance_due_date or None,
+                  "updated_at": datetime.now(timezone.utc).isoformat()}},
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Quote not found")
+    qt = await _refresh_quote_payment_totals(quote_id)
+    payments = await db.client_payments.find({"quote_id": quote_id}, {"_id": 0}).sort("paid_on", 1).to_list(1000)
+    return _payment_summary(qt, payments)
+
+
+OUTSTANDING_TRAVEL_WINDOW_DAYS = 7
+
+
+def _outstanding_flag(qt: dict, today: str, travel_cutoff: str) -> Optional[str]:
+    """Why this balance needs chasing now, or None if it is not urgent yet."""
+    due = qt.get("balance_due_date")
+    travel = (qt.get("travel_date") or "")[:10]
+    if due and due < today:
+        return "Due date passed"
+    if travel and travel <= travel_cutoff:
+        return "Travels within 7 days" if travel >= today else "Already travelled"
+    return None
+
+
+async def _outstanding_quotes() -> List[dict]:
+    """Accepted quotes where the client still owes money."""
+    quotes = await db.quotes.find({"status": "Accepted"}, {"_id": 0, "items": 0}).to_list(2000)
+    now = datetime.now(timezone.utc)
+    today = now.date().isoformat()
+    travel_cutoff = (now + timedelta(days=OUTSTANDING_TRAVEL_WINDOW_DAYS)).date().isoformat()
+    rows = []
+    for qt in quotes:
+        balance = qt.get("balance_due")
+        if balance is None:  # quote accepted before payments existed: nothing received yet
+            balance = round(float(qt.get("grand_total_base") or 0), 2)
+        if balance <= 0:
+            continue
+        rows.append({
+            "quote_id": qt["id"],
+            "quote_no": qt.get("quote_no"),
+            "client_name": qt.get("client_name"),
+            "phone": qt.get("phone"),
+            "destination": qt.get("destination"),
+            "travel_date": qt.get("travel_date"),
+            "currency": qt.get("base_currency", "INR"),
+            "grand_total": round(float(qt.get("grand_total_base") or 0), 2),
+            "amount_received": qt.get("amount_received", 0),
+            "balance_due": balance,
+            "balance_due_date": qt.get("balance_due_date"),
+            "flag": _outstanding_flag(qt, today, travel_cutoff),
+            "assigned_to": qt.get("created_by_name"),
+        })
+    # Most urgent first: flagged rows, then by due date / travel date
+    rows.sort(key=lambda r: (
+        r["flag"] is None,
+        r["balance_due_date"] or r["travel_date"] or "9999-12-31",
+    ))
+    return rows
+
+
+@api_router.get("/payments/outstanding")
+async def list_outstanding_payments(current_user: dict = Depends(get_current_user)):
+    rows = await _outstanding_quotes()
+    totals: Dict[str, float] = {}
+    for r in rows:
+        totals[r["currency"]] = round(totals.get(r["currency"], 0) + r["balance_due"], 2)
+    return {"rows": rows, "totals_by_currency": totals, "count": len(rows)}
 
 
 # ── Root ───────────────────────────────────────────────────────────────────

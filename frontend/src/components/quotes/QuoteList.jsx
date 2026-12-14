@@ -147,6 +147,18 @@ export function QuoteList({ quotes, loading, onSelect, onEdit, onDelete, onRefre
                     <span className="text-sm font-bold text-[#0b1220] [font-variant-numeric:tabular-nums] whitespace-nowrap">
                       {q.base_currency} {fmtNum(q.grand_total_base)}
                     </span>
+                    {q.status === 'Accepted' && (
+                      <p
+                        className={`text-[10px] mt-0.5 whitespace-nowrap ${
+                          (q.balance_due ?? q.grand_total_base) > 0 ? 'text-[#b7791f] font-semibold' : 'text-[#1f9d55]'
+                        }`}
+                        data-testid={`quote-balance-${q.id}`}
+                      >
+                        {(q.balance_due ?? q.grand_total_base) > 0
+                          ? `Due ${fmtNum(q.balance_due ?? q.grand_total_base)}`
+                          : 'Fully paid'}
+                      </p>
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     <p className="text-xs text-[#5b6475] whitespace-nowrap">{fmtDate(q.created_at)}</p>

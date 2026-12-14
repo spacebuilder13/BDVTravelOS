@@ -141,6 +141,16 @@ export const quotesAPI = {
   updateStatus: (id, status) => api.patch(`/quotes/${id}/status`, { status }),
   exportPdf: (id) => api.get(`/quotes/${id}/export/pdf`, { responseType: 'blob' }),
   exportExcel: (id) => api.get(`/quotes/${id}/export/excel`, { responseType: 'blob' }),
+  // Client payments (receipts) against a quote
+  listPayments: (id) => api.get(`/quotes/${id}/payments`),
+  addPayment: (id, data) => api.post(`/quotes/${id}/payments`, data),
+  deletePayment: (id, paymentId) => api.delete(`/quotes/${id}/payments/${paymentId}`),
+  setBalanceDue: (id, balance_due_date) => api.patch(`/quotes/${id}/balance-due`, { balance_due_date }),
+};
+
+// Outstanding client balances across all accepted quotes
+export const paymentsAPI = {
+  outstanding: () => api.get('/payments/outstanding'),
 };
 
 // File Uploads API

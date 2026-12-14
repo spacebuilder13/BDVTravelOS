@@ -62,7 +62,7 @@ export default function Quotations() {
       if (selectedQuote?.id === quoteId) setSelectedQuote(null);
       toast.success('Quote deleted');
     } catch (e) {
-      toast.error('Failed to delete quote');
+      toast.error(e?.response?.data?.detail || 'Failed to delete quote');
     }
   };
 

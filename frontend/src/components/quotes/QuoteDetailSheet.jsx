@@ -5,6 +5,7 @@ import {
 import { Button } from '../ui/button';
 import { ScrollArea } from '../ui/scroll-area';
 import { quotesAPI, itineraryAPI } from '../../services/api';
+import { QuotePaymentsPanel } from './QuotePaymentsPanel';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -118,7 +119,7 @@ export function QuoteDetailSheet({ quote, open, onClose, onUpdate, onEdit, onDel
       onClose();
       toast.success(`${quote.quote_no} deleted`);
     } catch (e) {
-      toast.error('Failed to delete quote');
+      toast.error(e?.response?.data?.detail || 'Failed to delete quote');
     }
   };
 
@@ -364,6 +365,14 @@ export function QuoteDetailSheet({ quote, open, onClose, onUpdate, onEdit, onDel
                   </p>
                 </div>
               </div>
+            )}
+
+            {/* Client payments: shown once the client has accepted, or if money was already taken */}
+            {(quote.status === 'Accepted' || (quote.amount_received || 0) > 0) && (
+              <QuotePaymentsPanel
+                quote={quote}
+                onTotalsChange={(totals) => onUpdate({ ...quote, ...totals })}
+              />
             )}
 
             {/* Notes */}
