@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { Wallet, Plus, Trash2, CalendarClock } from 'lucide-react';
 import { format, parseISO, isValid } from 'date-fns';
 
-const METHODS = ['UPI', 'NEFT/RTGS/IMPS', 'Cash', 'Cheque', 'Card', 'Bank Transfer (Intl)', 'Other'];
+const METHODS = ['UPI', 'NEFT/RTGS/IMPS', 'Cash', 'Cheque', 'Card', 'Other'];
 const DELETE_ROLES = ['admin', 'accounts'];
 
 const STATUS_STYLE = {

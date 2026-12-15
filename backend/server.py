@@ -827,9 +827,9 @@ async def get_dashboard_stats(current_user: dict = Depends(get_current_user)):
     service_types = ["Tour", "Flight", "Visa", "Passport", "Insurance"]
     services = {st: await db.enquiries.count_documents({"service_type": st}) for st in service_types}
     activities = await db.activity_log.find({}, {"_id": 0}).sort("created_at", -1).limit(10).to_list(10)
-    # Revenue tile = INR actually received from clients this calendar month
-    # (receipts, not quoted value). Non-INR receipts are left out rather than
-    # converted at a guessed rate.
+    # Revenue tile = rupees actually received from clients this calendar month
+    # (receipts, not quoted value). Blue Diamond Voyage bills in INR; a receipt
+    # on a quote priced in another currency is left out rather than mixed in.
     revenue = 0.0
     async for p in db.client_payments.find(
         {"paid_on": {"$gte": month_start[:10]}, "currency": "INR"}, {"_id": 0, "amount": 1}
@@ -1538,7 +1538,7 @@ async def export_quote_excel(quote_id: str, current_user: dict = Depends(get_cur
 # without summing receipts each time. Totals are recomputed from the receipts
 # on every change, never incremented, so they cannot drift.
 
-PAYMENT_METHODS = ["Cash", "UPI", "NEFT/RTGS/IMPS", "Cheque", "Card", "Bank Transfer (Intl)", "Other"]
+PAYMENT_METHODS = ["Cash", "UPI", "NEFT/RTGS/IMPS", "Cheque", "Card", "Other"]
 PAYMENT_DELETE_ROLES = {"admin", "accounts"}
 
 
