@@ -285,11 +285,11 @@ export function ComponentEditModal({ open, onClose, tripId, component, defaultTy
                     right:        0,
                     zIndex:       10001,
                     marginTop:    4,
-                    background:   '#0f1a33',
-                    border:       '1px solid rgba(143,179,199,0.25)',
+                    background:   'var(--loc-sugg-bg)',
+                    border:       '1px solid var(--loc-sugg-border)',
                     borderRadius: 10,
                     overflow:     'hidden',
-                    boxShadow:    '0 8px 28px rgba(0,0,0,0.55)',
+                    boxShadow:    'var(--loc-sugg-shadow)',
                   }}
                 >
                   {geoSuggestions.map((s, i) => (
@@ -299,9 +299,9 @@ export function ComponentEditModal({ open, onClose, tripId, component, defaultTy
                       onClick={() => pickSuggestion(s)}
                       className="w-full text-left px-3 py-2.5 text-xs transition-colors"
                       style={{
-                        color:        'var(--app-dim)',
+                        color:        'var(--loc-sugg-text)',
                         borderBottom: i < geoSuggestions.length - 1
-                          ? '1px solid rgba(143,179,199,0.10)'
+                          ? '1px solid var(--loc-sugg-divider)'
                           : 'none',
                         background:   'transparent',
                         display:      'flex',
@@ -312,7 +312,7 @@ export function ComponentEditModal({ open, onClose, tripId, component, defaultTy
                       onMouseEnter={e => (e.currentTarget.style.background = 'rgba(74,163,255,0.10)')}
                       onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
                     >
-                      <MapPin className="w-3 h-3 flex-shrink-0 mt-0.5" style={{ color: '#4AA3FF' }} />
+                      <MapPin className="w-3 h-3 flex-shrink-0 mt-0.5" style={{ color: 'var(--loc-sugg-icon)' }} />
                       <span style={{ lineHeight: 1.45 }}>{s.display_name}</span>
                     </button>
                   ))}

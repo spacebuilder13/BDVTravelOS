@@ -17,18 +17,18 @@ import { ComponentEditModal } from '../components/planner/ComponentEditModal';
 
 // ── Status config ─────────────────────────────────────────────────────────────
 const STATUS_CONFIG = {
-  draft:               { label: 'Draft',      bg: 'rgba(143,179,199,0.10)', text: '#8FB3C7', border: 'rgba(143,179,199,0.22)' },
-  quoted:              { label: 'Quoted',     bg: 'rgba(255,179,0,0.12)',   text: '#FFB300', border: 'rgba(255,179,0,0.30)'   },
-  sent:                { label: 'Sent',       bg: 'rgba(79,195,247,0.12)',  text: '#4FC3F7', border: 'rgba(79,195,247,0.28)'  },
-  approved:            { label: 'Approved',   bg: 'rgba(47,158,111,0.14)', text: '#2F9E6F', border: 'rgba(47,158,111,0.30)'  },
-  booked:              { label: 'Booked',     bg: 'rgba(0,214,194,0.12)',  text: '#00D6C2', border: 'rgba(0,214,194,0.28)'   },
-  itinerary_generated: { label: 'Itinerary', bg: 'rgba(0,229,255,0.10)',  text: '#00E5FF', border: 'rgba(0,229,255,0.25)'   },
-  cancelled:           { label: 'Cancelled',  bg: 'rgba(192,57,43,0.12)',  text: '#C0392B', border: 'rgba(192,57,43,0.28)'   },
-  Enquiry:   { label: 'Enquiry',   bg: 'rgba(143,179,199,0.10)', text: '#8FB3C7', border: 'rgba(143,179,199,0.22)' },
-  Quoted:    { label: 'Quoted',    bg: 'rgba(255,179,0,0.12)',   text: '#FFB300', border: 'rgba(255,179,0,0.30)'   },
-  Confirmed: { label: 'Confirmed', bg: 'rgba(47,158,111,0.14)', text: '#2F9E6F', border: 'rgba(47,158,111,0.30)'  },
-  Sent:      { label: 'Sent',      bg: 'rgba(79,195,247,0.12)', text: '#4FC3F7', border: 'rgba(79,195,247,0.28)'  },
-  Lost:      { label: 'Lost',      bg: 'rgba(192,57,43,0.12)',  text: '#C0392B', border: 'rgba(192,57,43,0.28)'   },
+  draft:               { label: 'Draft',      bg: 'var(--status-draft-bg)', text: 'var(--status-draft-text)', border: 'var(--status-draft-border)' },
+  quoted:              { label: 'Quoted',     bg: 'var(--status-quoted-bg)', text: 'var(--status-quoted-text)', border: 'var(--status-quoted-border)' },
+  sent:                { label: 'Sent',       bg: 'var(--status-sent-bg)', text: 'var(--status-sent-text)', border: 'var(--status-sent-border)' },
+  approved:            { label: 'Approved',   bg: 'var(--status-approved-bg)', text: 'var(--status-approved-text)', border: 'var(--status-approved-border)' },
+  booked:              { label: 'Booked',     bg: 'var(--status-booked-bg)', text: 'var(--status-booked-text)', border: 'var(--status-booked-border)' },
+  itinerary_generated: { label: 'Itinerary', bg: 'var(--status-itinerary-bg)', text: 'var(--status-itinerary-text)', border: 'var(--status-itinerary-border)' },
+  cancelled:           { label: 'Cancelled',  bg: 'var(--status-cancelled-bg)', text: 'var(--status-cancelled-text)', border: 'var(--status-cancelled-border)' },
+  Enquiry:   { label: 'Enquiry',   bg: 'var(--status-draft-bg)', text: 'var(--status-draft-text)', border: 'var(--status-draft-border)' },
+  Quoted:    { label: 'Quoted',    bg: 'var(--status-quoted-bg)', text: 'var(--status-quoted-text)', border: 'var(--status-quoted-border)' },
+  Confirmed: { label: 'Confirmed', bg: 'var(--status-approved-bg)', text: 'var(--status-approved-text)', border: 'var(--status-approved-border)' },
+  Sent:      { label: 'Sent',      bg: 'var(--status-sent-bg)', text: 'var(--status-sent-text)', border: 'var(--status-sent-border)' },
+  Lost:      { label: 'Lost',      bg: 'var(--status-cancelled-bg)', text: 'var(--status-cancelled-text)', border: 'var(--status-cancelled-border)' },
 };
 
 const TRIP_STATUSES = ['draft', 'quoted', 'sent', 'approved', 'booked', 'itinerary_generated', 'cancelled'];
@@ -199,7 +199,7 @@ export default function PlannerCanvas() {
         className="flex-shrink-0 flex items-center gap-3 px-4 h-12"
         style={{
           borderBottom: '1px solid var(--stroke-soft)',
-          background: 'rgba(6,14,26,0.85)',
+          background: 'var(--planner-header-bg)',
           backdropFilter: 'blur(12px)',
         }}
       >
@@ -208,14 +208,14 @@ export default function PlannerCanvas() {
           type="button"
           onClick={() => navigate('/app/planner')}
           className="flex items-center gap-1.5 text-xs transition-opacity hover:opacity-80"
-          style={{ color: 'rgba(143,179,199,0.75)' }}
+          style={{ color: 'var(--planner-back-link)' }}
           data-testid="back-to-planner-btn"
         >
           <ChevronLeft className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">Trip Planner</span>
         </button>
 
-        <span style={{ color: 'rgba(143,179,199,0.30)' }}>/</span>
+        <span style={{ color: 'var(--planner-separator)' }}>/</span>
 
         <p className="text-sm font-semibold truncate max-w-[200px]" style={{ color: 'var(--app-fg)', fontFamily: 'Figtree, sans-serif' }}>
           {trip.client_name}
@@ -254,7 +254,7 @@ export default function PlannerCanvas() {
         </div>
 
         {trip.quote_no && (
-          <span className="text-[10px] font-mono" style={{ color: 'rgba(0,229,255,0.55)' }}>#{trip.quote_no}</span>
+          <span className="text-[10px] font-mono" style={{ color: 'var(--planner-quote-no)' }}>#{trip.quote_no}</span>
         )}
 
         {/* Spacer */}
@@ -303,7 +303,7 @@ export default function PlannerCanvas() {
               className="flex items-center gap-1.5 h-7 px-3 rounded-lg text-xs font-semibold transition-all"
               style={{
                 background: 'rgba(0,214,194,0.14)',
-                color: '#00D6C2',
+                color: 'var(--status-booked-text)',
                 border: '1px solid rgba(0,214,194,0.35)',
               }}
               data-testid="generate-itinerary-btn"
