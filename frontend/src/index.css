@@ -107,6 +107,46 @@
   --tab-tours:   #FFB300;
   --tab-visa:    #00E5FF;
   --tab-markup:  #FFB300;
+
+  /* ── Native form controls (date/time picker icons follow the theme) ── */
+  color-scheme: dark;
+
+  /* ── Trip Planner canvas header ──────────────────────────────── */
+  --planner-header-bg:  rgba(6,14,26,0.85);
+  --planner-back-link:  rgba(143,179,199,0.75);
+  --planner-separator:  rgba(143,179,199,0.30);
+  --planner-quote-no:   rgba(0,229,255,0.55);
+
+  /* ── Trip status colours (text / bg / border) ────────────────── */
+  --status-draft-text:     #8FB3C7;
+  --status-draft-bg:       rgba(143,179,199,0.10);
+  --status-draft-border:   rgba(143,179,199,0.22);
+  --status-quoted-text:    #FFB300;
+  --status-quoted-bg:      rgba(255,179,0,0.12);
+  --status-quoted-border:  rgba(255,179,0,0.30);
+  --status-sent-text:      #4FC3F7;
+  --status-sent-bg:        rgba(79,195,247,0.12);
+  --status-sent-border:    rgba(79,195,247,0.28);
+  --status-approved-text:  #2F9E6F;
+  --status-approved-bg:    rgba(47,158,111,0.14);
+  --status-approved-border:rgba(47,158,111,0.30);
+  --status-booked-text:    #00D6C2;
+  --status-booked-bg:      rgba(0,214,194,0.12);
+  --status-booked-border:  rgba(0,214,194,0.28);
+  --status-itinerary-text: #00E5FF;
+  --status-itinerary-bg:   rgba(0,229,255,0.10);
+  --status-itinerary-border:rgba(0,229,255,0.25);
+  --status-cancelled-text: #C0392B;
+  --status-cancelled-bg:   rgba(192,57,43,0.12);
+  --status-cancelled-border:rgba(192,57,43,0.28);
+
+  /* ── Location suggestion dropdown (Component edit modal) ─────── */
+  --loc-sugg-bg:       #0f1a33;
+  --loc-sugg-border:   rgba(143,179,199,0.25);
+  --loc-sugg-shadow:   0 8px 28px rgba(0,0,0,0.55);
+  --loc-sugg-divider:  rgba(143,179,199,0.10);
+  --loc-sugg-text:     var(--app-dim);
+  --loc-sugg-icon:     #4AA3FF;
 }
 
 /* ── Deep Dark variant ───────────────────────────────────────────────────── */
@@ -229,6 +269,46 @@ html.light {
   --tab-tours:   #A06000;
   --tab-visa:    #0B7EA1;
   --tab-markup:  #A06000;
+
+  /* Native form controls */
+  color-scheme: light;
+
+  /* Trip Planner canvas header */
+  --planner-header-bg:  var(--surface);
+  --planner-back-link:  var(--app-muted);
+  --planner-separator:  var(--stroke);
+  --planner-quote-no:   var(--j-cyan);
+
+  /* Trip status colours */
+  --status-draft-text:     #3D5577;
+  --status-draft-bg:       rgba(61,85,119,0.10);
+  --status-draft-border:   rgba(61,85,119,0.35);
+  --status-quoted-text:    #8A5300;
+  --status-quoted-bg:      rgba(138,83,0,0.10);
+  --status-quoted-border:  rgba(138,83,0,0.35);
+  --status-sent-text:      #1F6391;
+  --status-sent-bg:        rgba(31,99,145,0.10);
+  --status-sent-border:    rgba(31,99,145,0.35);
+  --status-approved-text:  #1F6B48;
+  --status-approved-bg:    rgba(31,107,72,0.10);
+  --status-approved-border:rgba(31,107,72,0.35);
+  --status-booked-text:    #00675E;
+  --status-booked-bg:      rgba(0,103,94,0.10);
+  --status-booked-border:  rgba(0,103,94,0.35);
+  --status-itinerary-text: #0A6C8A;
+  --status-itinerary-bg:   rgba(10,108,138,0.10);
+  --status-itinerary-border:rgba(10,108,138,0.35);
+  --status-cancelled-text: #A5301F;
+  --status-cancelled-bg:   rgba(165,48,31,0.10);
+  --status-cancelled-border:rgba(165,48,31,0.35);
+
+  /* Location suggestion dropdown */
+  --loc-sugg-bg:       #FFFFFF;
+  --loc-sugg-border:   rgba(46,67,116,0.18);
+  --loc-sugg-shadow:   var(--shadow-2);
+  --loc-sugg-divider:  rgba(46,67,116,0.10);
+  --loc-sugg-text:     var(--app-fg);
+  --loc-sugg-icon:     var(--cta);
 }
 
 /* ── Shadcn HSL tokens — Dark default ───────────────────────────────────── */
@@ -914,3 +994,7 @@ html.light [data-sonner-toaster] [data-sonner-toast][data-type="info"] {
     scroll-behavior:           auto   !important;
   }
 }
+
+/* ── Overdue follow-up date field (bg-red-50) stays light in dark mode,
+      so keep its native picker icon dark ───────────────────────────────── */
+html.dark input.bg-red-50 { color-scheme: light; }
