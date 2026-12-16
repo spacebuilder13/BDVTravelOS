@@ -204,7 +204,7 @@ export default function Login() {
       <div
         className="hidden lg:flex flex-col justify-between w-80 p-10 flex-shrink-0 hud-scanline"
         style={{
-          background: 'rgba(10,18,32,0.90)',
+          background: 'var(--login-panel-bg)',
           borderRight: '1px solid var(--stroke)',
           position: 'relative',
         }}
@@ -403,13 +403,13 @@ export default function Login() {
           {/* Main auth card */}
           <div
             style={{
-              background: 'rgba(10,18,32,0.80)',
+              background: 'var(--login-card-bg)',
               backdropFilter: 'blur(16px)',
               WebkitBackdropFilter: 'blur(16px)',
               border: '1px solid var(--stroke)',
               borderRadius: '8px',
               padding: '32px',
-              boxShadow: '0 0 30px var(--cta-8), 0 20px 60px rgba(0,0,0,0.60)',
+              boxShadow: 'var(--login-card-shadow)',
               clipPath: 'polygon(14px 0%,100% 0%,100% calc(100% - 14px),calc(100% - 14px) 100%,0% 100%,0% 14px)',
             }}
           >

@@ -147,6 +147,11 @@
   --loc-sugg-divider:  rgba(143,179,199,0.10);
   --loc-sugg-text:     var(--app-dim);
   --loc-sugg-icon:     #4AA3FF;
+
+  /* ── Login page panels ───────────────────────────────────────── */
+  --login-panel-bg:    rgba(10,18,32,0.90);
+  --login-card-bg:     rgba(10,18,32,0.80);
+  --login-card-shadow: 0 0 30px var(--cta-8), 0 20px 60px rgba(0,0,0,0.60);
 }
 
 /* ── Deep Dark variant ───────────────────────────────────────────────────── */
@@ -309,6 +314,11 @@ html.light {
   --loc-sugg-divider:  rgba(46,67,116,0.10);
   --loc-sugg-text:     var(--app-fg);
   --loc-sugg-icon:     var(--cta);
+
+  /* Login page panels */
+  --login-panel-bg:    var(--sidebar-bg);
+  --login-card-bg:     var(--surface);
+  --login-card-shadow: 0 0 30px var(--cta-8), var(--shadow-2);
 }
 
 /* ── Shadcn HSL tokens — Dark default ───────────────────────────────────── */
