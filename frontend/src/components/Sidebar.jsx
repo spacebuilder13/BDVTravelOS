@@ -10,31 +10,29 @@ import { useTheme } from '../contexts/ThemeContext';
 import { SIDEBAR } from '../constants/testIds';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
 
+// Order and names follow the Travel Desk spec (17 Dec 2026): Dashboard is
+// home, then the seven modules in order. Tools the spec doesn't list
+// (Itinerary Designer, Training, Settings) sit in a second group below.
 const NAV_SECTIONS = [
   {
-    label: 'Command',
+    label: 'Travel Desk',
     items: [
-      { id: 'dashboard',    label: 'Dashboard',    icon: LayoutDashboard, path: '/app/dashboard',  roles: ['all'] },
-      { id: 'crm',          label: 'CRM & Leads',  icon: Users,           path: '/app/crm',        roles: ['admin','sales','operations'] },
-      { id: 'planner',      label: 'Trip Planner', icon: Route,           path: '/app/planner',    roles: ['admin','sales'] },
-      { id: 'itinerary',    label: 'Itinerary',    icon: Map,             path: '/app/itinerary',  roles: ['admin','sales'] },
+      { id: 'dashboard', label: 'Dashboard',        icon: LayoutDashboard, path: '/app/dashboard', roles: ['all'] },
+      { id: 'crm',       label: 'Leads & Clients',  icon: Users,           path: '/app/crm',       roles: ['admin','sales','operations'] },
+      { id: 'planner',   label: 'Trip Planner',     icon: Route,           path: '/app/planner',   roles: ['admin','sales'] },
+      { id: 'visa',      label: 'Visa & Documents', icon: Shield,          path: '/app/visa',      roles: ['admin','operations','sales'] },
+      { id: 'transport', label: 'Transport',        icon: Plane,           path: '/app/transport', roles: ['admin','operations'] },
+      { id: 'maps',      label: 'Maps & Routes',    icon: MapPin,          path: '/app/maps',      roles: ['admin','sales','operations'] },
+      { id: 'browser',   label: 'Supplier Browser', icon: Globe,           path: '/app/browser',   roles: ['admin','sales','operations'] },
+      { id: 'ai',        label: 'Compass AI',       icon: Compass,         path: '/app/ai',        roles: ['all'] },
     ]
   },
   {
-    label: 'Services',
+    label: 'Tools',
     items: [
-      { id: 'visa',      label: 'Visa & Docs',     icon: Shield,  path: '/app/visa',      roles: ['admin','operations','sales'] },
-      { id: 'transport', label: 'Transport',        icon: Plane,   path: '/app/transport', roles: ['admin','operations'] },
-      { id: 'maps',      label: 'Maps',             icon: MapPin,  path: '/app/maps',      roles: ['admin','sales','operations'] },
-      { id: 'browser',   label: 'Browser',          icon: Globe,   path: '/app/browser',   roles: ['admin','sales','operations'] },
-    ]
-  },
-  {
-    label: 'Intel',
-    items: [
-      { id: 'training', label: 'Training',     icon: BookOpen, path: '/app/training', roles: ['all'] },
-      { id: 'ai',       label: 'Compass AI',   icon: Compass,  path: '/app/ai',       roles: ['all'] },
-      { id: 'settings', label: 'Settings',     icon: Settings, path: '/app/settings', roles: ['admin'] },
+      { id: 'itinerary', label: 'Itinerary Designer', icon: Map,      path: '/app/itinerary', roles: ['admin','sales'] },
+      { id: 'training',  label: 'Training',           icon: BookOpen, path: '/app/training',  roles: ['all'] },
+      { id: 'settings',  label: 'Settings',           icon: Settings, path: '/app/settings',  roles: ['admin'] },
     ]
   }
 ];

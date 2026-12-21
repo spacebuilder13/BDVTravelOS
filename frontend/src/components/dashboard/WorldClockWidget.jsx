@@ -41,19 +41,41 @@ function getCityInfo(tz) {
   }
 }
 
-export default function WorldClockWidget() {
-  const [tick, setTick] = useState(0);
+const VISIBLE = 4;          // cities shown at once
+const ROTATE_MS = 60000;   // move one city along every minute (Plan 001)
 
+export default function WorldClockWidget() {
+  const [now, setNow] = useState(() => Date.now());
+  const [offset, setOffset] = useState(0);
+  const [nextAt, setNextAt] = useState(() => Date.now() + ROTATE_MS);
+  const [paused, setPaused] = useState(false);
+
+  // One-second tick keeps the times and the countdown current.
   useEffect(() => {
-    const t = setInterval(() => setTick(n => n + 1), 60000); // update every minute
+    const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
 
+  // Advance the window when the countdown runs out, unless the mouse is over it.
+  useEffect(() => {
+    if (paused) { setNextAt(n => Math.max(n, Date.now() + 1000)); return; }
+    if (now >= nextAt) {
+      setOffset(o => (o + 1) % CITIES.length);
+      setNextAt(Date.now() + ROTATE_MS);
+    }
+  }, [now, nextAt, paused]);
+
+  const visible = Array.from({ length: VISIBLE }, (_, i) => CITIES[(offset + i) % CITIES.length]);
+  const secsLeft = Math.max(0, Math.ceil((nextAt - now) / 1000));
+  const countdown = `${Math.floor(secsLeft / 60)}:${String(secsLeft % 60).padStart(2, '0')}`;
+
   return (
     <div
-      className="rounded-2xl overflow-hidden"
+      className="rounded-2xl overflow-hidden h-full flex flex-col"
       style={{ backgroundColor: 'var(--surface)', boxShadow: 'var(--shadow-1), var(--inner-glow)' }}
       data-testid="world-clock-widget"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
     >
       {/* Header */}
       <div
@@ -66,44 +88,54 @@ export default function WorldClockWidget() {
             World Clock
           </p>
         </div>
-        <div className="flex items-center gap-1.5">
-          <div className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: 'var(--success)' }} />
-          <span className="text-[10px]" style={{ color: 'var(--app-muted)' }}>Live</span>
-        </div>
+        <span className="text-[10px] font-mono" style={{ color: 'var(--app-muted)' }}>
+          {paused ? 'Paused' : `Next city in ${countdown}`}
+        </span>
       </div>
 
-      {/* 7-column grid (2 rows of 7) */}
-      <div className="p-3 grid grid-cols-7 gap-2">
-        {CITIES.map(city => {
+      {/* Four cities at a time */}
+      <div className="p-3 grid grid-cols-2 sm:grid-cols-4 gap-2 flex-1 content-center">
+        {visible.map(city => {
           const { hhmm, isDay, dayStr, tzShort } = getCityInfo(city.tz);
           return (
             <div
               key={city.name}
-              className="flex flex-col items-center justify-center p-2 rounded-xl border"
+              className="flex flex-col items-center justify-center p-3 rounded-xl border"
               style={{ background: 'var(--surface-2)', borderColor: 'var(--stroke-soft)' }}
               data-testid={`clock-${city.name.toLowerCase().replace(/\s+/g, '-')}`}
               title={dayStr}
             >
-              <span className="text-base leading-none">{city.flag}</span>
-              <p
-                className="text-[10px] font-semibold mt-1 text-center leading-tight"
-                style={{ color: 'var(--app-fg)' }}
-              >
+              <span className="text-lg leading-none">{city.flag}</span>
+              <p className="text-xs font-semibold mt-1.5 text-center leading-tight" style={{ color: 'var(--app-fg)' }}>
                 {city.name}
               </p>
-              <p
-                className="text-[13px] font-mono font-bold mt-1 tracking-tight"
-                style={{ color: 'var(--cta)' }}
-              >
+              <p className="text-xl font-mono font-bold mt-1 tracking-tight" style={{ color: 'var(--cta)' }}>
                 {hhmm}
               </p>
-              <p className="text-[8px] mt-0.5" style={{ color: 'var(--app-muted)' }}>
-                {tzShort || city.abbr}
+              <p className="text-[10px] mt-0.5" style={{ color: 'var(--app-muted)' }}>
+                {isDay ? '☀️' : '🌙'} {tzShort || city.abbr} · {dayStr.split(',')[0]}
               </p>
-              <span className="text-[9px] mt-0.5" aria-hidden="true">
-                {isDay ? '☀️' : '🌙'}
-              </span>
             </div>
+          );
+        })}
+      </div>
+
+      {/* Position dots */}
+      <div className="flex items-center justify-center gap-1 pb-3">
+        {CITIES.map((c, i) => {
+          const shown = ((i - offset + CITIES.length) % CITIES.length) < VISIBLE;
+          return (
+            <button
+              key={c.name}
+              aria-label={`Show ${c.name}`}
+              onClick={() => { setOffset(i); setNextAt(Date.now() + ROTATE_MS); }}
+              className="rounded-full"
+              style={{
+                width: shown ? 8 : 5, height: 5,
+                backgroundColor: shown ? 'var(--cta)' : 'var(--stroke)',
+                transition: 'width 200ms ease',
+              }}
+            />
           );
         })}
       </div>
