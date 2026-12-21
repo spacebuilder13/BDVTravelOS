@@ -11,9 +11,9 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../com
 import {
   Navigation, Plus, Trash2, Send, Copy, Check,
   Loader2, MessageSquare, ChevronRight, Sparkles, User,
-  PanelLeftClose, PanelLeft,
+  PanelLeftClose, PanelLeft, RefreshCw, Database,
 } from 'lucide-react';
-import { format, parseISO, isValid, isToday, isYesterday } from 'date-fns';
+import { format, formatDistanceToNow, parseISO, isValid, isToday, isYesterday } from 'date-fns';
 import { useAuth } from '../contexts/AuthContext';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || '';
@@ -383,6 +383,47 @@ export default function AIAssistant() {
 
   useEffect(() => { loadSessions(); }, [loadSessions]);
 
+  // ── Destination facts (destination_db) that Compass draws on ──────────────
+  const [destStatus, setDestStatus] = useState(null);   // { count, last_sync }
+  const [syncingDest, setSyncingDest] = useState(false);
+  const isAdmin = user?.role === 'admin';
+
+  const loadDestStatus = useCallback(async () => {
+    try {
+      const res = await apiFetch('/destinations/sync-status');
+      setDestStatus(await res.json());
+    } catch (e) {
+      console.warn('[AIAssistant] Failed to load destination status:', e);
+    }
+  }, []);
+
+  useEffect(() => { loadDestStatus(); }, [loadDestStatus]);
+
+  const handleSyncDestinations = async () => {
+    setSyncingDest(true);
+    try {
+      const res = await apiFetch('/destinations/sync-from-sheets', { method: 'POST' });
+      const data = await res.json();
+      toast.success(data.message || 'Destination facts synced');
+      loadDestStatus();
+    } catch (e) {
+      toast.error(
+        String(e.message).includes('502')
+          ? "Couldn't reach the destination sheet. Check it is still shared, then try again."
+          : 'Destination sync failed',
+      );
+    } finally {
+      setSyncingDest(false);
+    }
+  };
+
+  const lastSyncLabel = (() => {
+    const at = destStatus?.last_sync?.synced_at;
+    if (!at) return 'Never synced';
+    const d = parseISO(at);
+    return isValid(d) ? `Synced ${formatDistanceToNow(d, { addSuffix: true })}` : 'Synced';
+  })();
+
   const loadMessages = useCallback(async (sessionId) => {
     if (!sessionId) { setMessages([]); return; }
     setLoadingMessages(true);
@@ -614,6 +655,45 @@ export default function AIAssistant() {
               </div>
             )}
           </ScrollArea>
+
+          {/* Destination facts: count, last sync, and the admin-only sync button */}
+          <div
+            className="px-3 py-2.5 flex-shrink-0 flex items-center gap-2"
+            style={{ borderTop: '1px solid var(--stroke)' }}
+            data-testid="destination-sync-panel"
+          >
+            <Database className="w-3.5 h-3.5 flex-shrink-0" style={{ color: 'var(--cta)' }} />
+            <div className="flex-1 min-w-0">
+              <p className="text-[10px] font-semibold" style={{ color: 'var(--app-fg)' }}>
+                {destStatus ? `${destStatus.count} destination facts` : 'Destination facts'}
+              </p>
+              <p
+                className="text-[9px] truncate"
+                style={{ color: 'var(--app-muted)' }}
+                title={destStatus?.last_sync?.synced_by ? `by ${destStatus.last_sync.synced_by}` : undefined}
+                data-testid="destination-sync-status"
+              >
+                {lastSyncLabel}
+              </p>
+            </div>
+            {isAdmin && (
+              <button
+                onClick={handleSyncDestinations}
+                disabled={syncingDest}
+                className="flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-medium flex-shrink-0 transition-colors disabled:opacity-60"
+                style={{
+                  backgroundColor: 'rgba(232,168,48,0.1)',
+                  border: '1px solid rgba(232,168,48,0.25)',
+                  color: 'var(--cta)',
+                }}
+                title="Pull the latest destination facts from the BDV Google Sheet"
+                data-testid="destination-sync-btn"
+              >
+                <RefreshCw className={`w-3 h-3 ${syncingDest ? 'animate-spin' : ''}`} />
+                {syncingDest ? 'Syncing' : 'Sync'}
+              </button>
+            )}
+          </div>
 
           {/* Footer info */}
           <div
