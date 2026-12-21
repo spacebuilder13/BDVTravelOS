@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
 import { Badge } from '../ui/badge';
 import { Image, Upload, X, FileText } from 'lucide-react';
 import { toast } from 'sonner';
+import { enquiriesAPI, uploadsAPI } from '../../services/api';
 
 const SERVICE_TYPES = ['Tour', 'Flight', 'Visa', 'Passport', 'Insurance', 'Transfer', 'Cruise', 'Other'];
 const TRAVEL_TYPES = ['Honeymoon', 'Family', 'Corporate', 'Group Tour', 'Solo', 'Adventure', 'Pilgrimage', 'Other'];
@@ -99,6 +100,22 @@ function LocalScreenshotDropZone({ files, onFiles }) {
       )}
     </div>
   );
+}
+
+// ── Shared save ─────────────────────────────────────────────────────────────────────────
+// The Dashboard and Leads & Clients both create enquiries with this form and this
+// function (Travel Desk spec: same form, same list). Returns the created enquiry.
+export async function createEnquiry(data) {
+  const { _screenshots, ...enquiryData } = data;
+  const res = await enquiriesAPI.create(enquiryData);
+  const enquiryId = res.data?.id;
+  if (enquiryId && _screenshots?.length > 0) {
+    for (const file of _screenshots) {
+      try { await uploadsAPI.upload('enquiries', enquiryId, file); }
+      catch (e) { console.warn('[NewEnquiryModal] Screenshot upload skipped:', e); }
+    }
+  }
+  return res.data;
 }
 
 // ── Main NewEnquiryModal ──────────────────────────────────────────────────────────────────

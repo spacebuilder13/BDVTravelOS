@@ -4,7 +4,7 @@ import { Button } from '../components/ui/button';
 import { Plus, RefreshCw } from 'lucide-react';
 import { LeadsTable } from '../components/crm/LeadsTable';
 import { LeadDetailPanel } from '../components/crm/LeadDetailPanel';
-import { LeadIntakeForm } from '../components/crm/LeadIntakeForm';
+import NewEnquiryModal, { createEnquiry } from '../components/dashboard/NewEnquiryModal';
 import { ClientList } from '../components/crm/ClientList';
 import { enquiriesAPI, clientsAPI } from '../services/api';
 import { toast } from 'sonner';
@@ -42,7 +42,7 @@ export default function CRM() {
     setEnquiries(prev => [lead, ...prev]);
     setSelectedLead(lead);
     setShowIntake(false);
-    toast.success('Lead created');
+    toast.success('Enquiry created');
   };
 
   const handleLeadUpdated = (lead) => {
@@ -59,7 +59,7 @@ export default function CRM() {
       {/* Header */}
       <div className="flex items-center justify-between mb-5">
         <div>
-          <h1 className="text-xl font-bold text-[#0b1220]">CRM &amp; Leads</h1>
+          <h1 className="text-xl font-bold text-[#0b1220]">Leads &amp; Clients</h1>
           <p className="text-xs text-[#5b6475] mt-0.5">
             {enquiries.length} leads &middot; {clients.length} clients
           </p>
@@ -81,7 +81,7 @@ export default function CRM() {
             data-testid="crm-new-lead-btn"
           >
             <Plus className="w-3.5 h-3.5" />
-            New Lead
+            New enquiry
           </Button>
         </div>
       </div>
@@ -141,13 +141,14 @@ export default function CRM() {
       )}
 
       {/* Lead Intake Modal */}
-      {showIntake && (
-        <LeadIntakeForm
-          open={showIntake}
-          onClose={() => setShowIntake(false)}
-          onCreated={handleLeadCreated}
-        />
-      )}
+      <NewEnquiryModal
+        open={showIntake}
+        onClose={() => setShowIntake(false)}
+        onSubmit={async (data) => {
+          try { handleLeadCreated(await createEnquiry(data)); }
+          catch { toast.error('Failed to create enquiry'); }
+        }}
+      />
     </div>
   );
 }

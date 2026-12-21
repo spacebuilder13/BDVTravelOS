@@ -3,14 +3,15 @@ import { useNavigate } from 'react-router-dom';
 import { Search, Compass, Navigation, Plus, FileText, Shield, ChevronRight, Command, Map, Globe, BookOpen, Settings, Plane } from 'lucide-react';
 
 const NAV_COMMANDS = [
-  { label: 'CRM & Leads',        path: '/app/crm',         icon: Navigation,  desc: 'Lead pipeline & client profiles' },
+  { label: 'Leads & Clients',    path: '/app/crm',         icon: Navigation,  desc: 'Lead pipeline & client profiles' },
+  { label: 'Trip Planner',       path: '/app/planner',     icon: Navigation,  desc: 'Build quotes from components' },
   { label: 'Quotations',         path: '/app/quotations',  icon: FileText,    desc: 'Build and manage quotes' },
   { label: 'Itinerary Designer', path: '/app/itinerary',   icon: Map,         desc: 'Day-wise trip builder' },
-  { label: 'Visa & Docs',        path: '/app/visa',        icon: Shield,      desc: 'Visa applications & docs' },
+  { label: 'Visa & Documents',   path: '/app/visa',        icon: Shield,      desc: 'Visa applications & docs' },
   { label: 'Transport',          path: '/app/transport',   icon: Plane,       desc: 'Flights, trains & transfers' },
   { label: 'Compass AI',         path: '/app/ai',          icon: Compass,     desc: '480-destination intel assistant' },
-  { label: 'Maps',               path: '/app/maps',        icon: Map,         desc: 'In-app Google Maps' },
-  { label: 'Browser',            path: '/app/browser',     icon: Globe,       desc: 'Quick research browser' },
+  { label: 'Maps & Routes',      path: '/app/maps',        icon: Map,         desc: 'In-app Google Maps' },
+  { label: 'Supplier Browser',   path: '/app/browser',     icon: Globe,       desc: 'Quick research browser' },
   { label: 'Training',           path: '/app/training',    icon: BookOpen,    desc: 'Agent training resources' },
   { label: 'Settings',           path: '/app/settings',    icon: Settings,    desc: 'Agency brand & preferences' },
 ];
