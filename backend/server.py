@@ -3031,8 +3031,6 @@ async def compass_chat(body: AiChatRequest, current_user: dict = Depends(get_cur
 
 # ── BDV Destination Database API ─────────────────────────────────────────────
 
-# ── BDV Destination Database API ─────────────────────────────────────────────
-
 
 @api_router.post("/destinations/sync-from-sheets")
 async def sync_destinations_from_sheets(current_user: dict = Depends(get_current_user)):
@@ -3040,8 +3038,12 @@ async def sync_destinations_from_sheets(current_user: dict = Depends(get_current
     Fetch the BDV destination reference sheet (Google Sheets CSV) and upsert
     all rows into destination_db.  Existing rich records get tourism-link
     enrichment; new destinations get a minimal record so Compass AI can cite
-    official sources.
+    official sources.  Admin only: it rewrites the facts every Compass chat uses.
+    Each run is logged in destination_sync_log for the sync-status endpoint.
     """
+    if current_user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Only admins can sync destination facts")
+
     import csv, io, httpx
 
     SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/1iBRGcMGb2jMDGpV4OnddqNGstghgrud8UvK9MfDEU54/export?format=csv"
@@ -3105,13 +3107,32 @@ async def sync_destinations_from_sheets(current_user: dict = Depends(get_current
             })
             created += 1
 
+    synced_at = datetime.now(timezone.utc).isoformat()
+    await db.destination_sync_log.insert_one({
+        "id":        str(uuid.uuid4()),
+        "synced_at": synced_at,
+        "synced_by": current_user.get("name", ""),
+        "upserted":  upserted,
+        "created":   created,
+    })
+
     return {
         "status": "ok",
         "upserted": upserted,
         "created": created,
         "total": upserted + created,
+        "synced_at": synced_at,
         "message": f"Sync complete: {upserted} records enriched, {created} new destinations added.",
     }
+
+
+@api_router.get("/destinations/sync-status")
+async def destination_sync_status(current_user: dict = Depends(get_current_user)):
+    """How many destination records Compass AI can draw on, and the last sync run.
+    Declared before /destinations/{slug} so "sync-status" isn't read as a slug."""
+    count = await db.destination_db.count_documents({})
+    last = await db.destination_sync_log.find_one({}, {"_id": 0}, sort=[("synced_at", -1)])
+    return {"count": count, "last_sync": last}
 
 
 @api_router.get("/destinations")
