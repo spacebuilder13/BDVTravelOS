@@ -31,13 +31,6 @@ export const STATUSBAR = {
 };
 
 export const DASHBOARD = {
-  kanbanBoard: 'dashboard-kanban-board',
-  kanbanColumn: (stage) => `dashboard-kanban-column-${stage.toLowerCase().replace(/ /g, '-')}`,
-  kanbanCard: (id) => `dashboard-kanban-card-${id}`,
   newEnquiryBtn: 'dashboard-new-enquiry-btn',
-  shortcutsPanel: 'dashboard-shortcuts-panel',
-  shortcutItem: (name) => `dashboard-shortcut-${name.toLowerCase().replace(/ /g, '-')}`,
   alertsPanel: 'dashboard-alerts-panel',
-  statsPanel: 'dashboard-stats-panel',
-  kpi: (metric) => `dashboard-kpi-${metric}`
 };
