@@ -39,6 +39,24 @@ function ProtectedRoute({ children }) {
   return children;
 }
 
+// Same role lists as the sidebar. The server enforces these too
+// (WRITE_ROLE_POLICY in backend/server.py); this only stops a typed address
+// from opening a screen the sidebar hides.
+const ROLES = {
+  crm:       ['admin', 'sales', 'operations'],
+  planner:   ['admin', 'sales'],
+  visa:      ['admin', 'operations', 'sales'],
+  transport: ['admin', 'operations'],
+  research:  ['admin', 'sales', 'operations'],
+  admin:     ['admin'],
+};
+
+function RoleRoute({ roles, children }) {
+  const { user } = useAuth();
+  if (!user || !roles.includes(user.role)) return <Navigate to="/app/dashboard" replace />;
+  return children;
+}
+
 function AppRoutes() {
   const { user } = useAuth();
   return (
@@ -46,19 +64,19 @@ function AppRoutes() {
       <Route path="/login" element={user ? <Navigate to="/app/dashboard" replace /> : <Login />} />
       <Route path="/app" element={<ProtectedRoute><AppShell /></ProtectedRoute>}>
         <Route path="dashboard" element={<Dashboard />} />
-        <Route path="crm" element={<CRM />} />
-        <Route path="crm/client/:clientId" element={<ClientProfile />} />
-        <Route path="quotations"        element={<Quotations />} />
-        <Route path="planner"           element={<TripPlanner />} />
-        <Route path="planner/:tripId"   element={<PlannerCanvas />} />
-        <Route path="itinerary" element={<ItineraryDesigner />} />
-        <Route path="visa" element={<Visa />} />
-        <Route path="transport" element={<Transport />} />
-        <Route path="maps" element={<Maps />} />
-        <Route path="browser" element={<Browser />} />
+        <Route path="crm" element={<RoleRoute roles={ROLES.crm}><CRM /></RoleRoute>} />
+        <Route path="crm/client/:clientId" element={<RoleRoute roles={ROLES.crm}><ClientProfile /></RoleRoute>} />
+        <Route path="quotations"        element={<RoleRoute roles={ROLES.crm}><Quotations /></RoleRoute>} />
+        <Route path="planner"           element={<RoleRoute roles={ROLES.planner}><TripPlanner /></RoleRoute>} />
+        <Route path="planner/:tripId"   element={<RoleRoute roles={ROLES.planner}><PlannerCanvas /></RoleRoute>} />
+        <Route path="itinerary" element={<RoleRoute roles={ROLES.planner}><ItineraryDesigner /></RoleRoute>} />
+        <Route path="visa" element={<RoleRoute roles={ROLES.visa}><Visa /></RoleRoute>} />
+        <Route path="transport" element={<RoleRoute roles={ROLES.transport}><Transport /></RoleRoute>} />
+        <Route path="maps" element={<RoleRoute roles={ROLES.research}><Maps /></RoleRoute>} />
+        <Route path="browser" element={<RoleRoute roles={ROLES.research}><Browser /></RoleRoute>} />
         <Route path="training" element={<ComingSoon module="Training" />} />
         <Route path="ai" element={<CompassHub />} />
-        <Route path="settings" element={<Settings />} />
+        <Route path="settings" element={<RoleRoute roles={ROLES.admin}><Settings /></RoleRoute>} />
         <Route index element={<Navigate to="dashboard" replace />} />
       </Route>
       <Route path="/" element={<Navigate to={user ? '/app/dashboard' : '/login'} replace />} />
