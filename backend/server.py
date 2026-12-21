@@ -3632,6 +3632,16 @@ class TripCreate(BaseModel):
     trip_title: Optional[str] = None      # e.g. "Santorini Honeymoon"
     destination_summary: Optional[str] = None  # e.g. "Athens, Santorini, Mykonos"
     linked_itinerary_id: Optional[str] = None  # set after Generate Itinerary
+    # ── Quote-level fields carried over from the old quote builder ─────────────
+    infants: int = 0                      # under 2, not counted in children
+    gst_rate: Optional[float] = None      # % on taxable amount; None = use the GST tax profile
+    tcs_enabled: bool = False
+    tcs_rate: Optional[float] = None      # % on (taxable + GST); None = use the TCS tax profile
+    discount: Optional[float] = 0.0       # taken off the subtotal before tax
+    validity_date: Optional[str] = None   # YYYY-MM-DD the quote is valid until
+    inclusions: List[str] = []
+    exclusions: List[str] = []
+    terms_and_conditions: Optional[str] = None
 
 class TripUpdate(BaseModel):
     client_name: Optional[str] = None
@@ -3659,6 +3669,16 @@ class TripUpdate(BaseModel):
     destination_summary: Optional[str] = None
     linked_itinerary_id: Optional[str] = None
     divergence_flagged: Optional[bool] = None  # True after itinerary price divergence
+    # ── Quote-level fields carried over from the old quote builder ─────────────
+    infants: Optional[int] = None
+    gst_rate: Optional[float] = None
+    tcs_enabled: Optional[bool] = None
+    tcs_rate: Optional[float] = None
+    discount: Optional[float] = None
+    validity_date: Optional[str] = None
+    inclusions: Optional[List[str]] = None
+    exclusions: Optional[List[str]] = None
+    terms_and_conditions: Optional[str] = None
 
 class StopCreate(BaseModel):
     trip_id: str

@@ -1,11 +1,9 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
-  FileText, X, Loader2, Save, Wand2, Plus, Trash2,
-  ChevronDown, RefreshCw, Copy, CheckCircle2, Percent, Download
+  FileText, Loader2, Save, Wand2, Copy, CheckCircle2, Download
 } from 'lucide-react';
 import { Sheet, SheetContent } from '../ui/sheet';
 import { Button } from '../ui/button';
-import { Badge } from '../ui/badge';
 import { toast } from 'sonner';
 import { listTaxProfiles, getQuoteTerms, updateQuoteTerms } from '../../services/plannerAPI';
 import { updateTrip } from '../../services/tripAPI';
@@ -91,13 +89,60 @@ function QuoteLineItem({ item, currency, onPriceChange }) {
   );
 }
 
+const linesToList = (text) => (text || '').split('\n').map(l => l.trim()).filter(Boolean);
+const listToLines = (list) => (Array.isArray(list) ? list.join('\n') : '');
+
+function addDaysISO(days) {
+  const d = new Date();
+  d.setDate(d.getDate() + (days || 0));
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Quote totals, same formula as the old quote builder (compute_quote_totals):
+ *   taxable = subtotal − discount
+ *   GST     = taxable × GST%
+ *   TCS     = (taxable + GST) × TCS%   (only when TCS is on)
+ *   grand   = taxable + GST + TCS
+ */
+export function computeQuoteTotals(lineItems, q) {
+  const subtotal = lineItems.reduce((s, c) => s + (c.sell_price || 0), 0);
+  const discount = Math.max(0, parseFloat(q.discount) || 0);
+  const taxable  = subtotal - discount;
+  const gstRate  = parseFloat(q.gst_rate) || 0;
+  const tcsRate  = q.tcs_enabled ? (parseFloat(q.tcs_rate) || 0) : 0;
+  const gst      = taxable * gstRate / 100;
+  const tcs      = (taxable + gst) * tcsRate / 100;
+  return {
+    subtotal: Math.round(subtotal), discount: Math.round(discount), taxable: Math.round(taxable),
+    gst: Math.round(gst), tcs: Math.round(tcs), taxTotal: Math.round(gst + tcs),
+    grand: Math.round(taxable + gst + tcs), gstRate, tcsRate,
+  };
+}
+
+const smallInput = 'h-8 text-sm px-2 rounded border font-mono w-full';
+const fieldStyle = { background: 'var(--qb-field)', border: '1px solid var(--qb-field-border)', color: 'var(--app-fg)' };
+
+function MiniField({ label, children }) {
+  return (
+    <div>
+      <p className="text-[10px] uppercase tracking-[0.18em] font-semibold mb-1" style={{ color: 'var(--app-muted)' }}>{label}</p>
+      {children}
+    </div>
+  );
+}
+
 // ── Main QuoteDrawer ──────────────────────────────────────────────────────────
-export function QuoteDrawer({ open, onClose, trip, components }) {
+export function QuoteDrawer({ open, onClose, trip, components, onTripUpdated }) {
   const [taxProfiles, setTaxProfiles]   = useState([]);
-  const [termsTemplate, setTermsTemplate] = useState(null);
   const [lineItems, setLineItems]       = useState([]);
-  const [discount, setDiscount]         = useState(0);
   const [terms, setTerms]               = useState('');
+  // Quote-level fields (saved on the trip): travellers, GST/TCS, discount,
+  // validity, inclusions and exclusions.
+  const [quote, setQuote]               = useState({});
+  const [savingQuote, setSavingQuote]   = useState(false);
+  const setQ = (k, v) => setQuote(q => ({ ...q, [k]: v }));
+  const discount = parseFloat(quote.discount) || 0;
   const [version, setVersion]           = useState(1);
   const [loadingTax, setLoadingTax]     = useState(false);
   const [savingTerms, setSavingTerms]   = useState(false);
@@ -119,24 +164,63 @@ export function QuoteDrawer({ open, onClose, trip, components }) {
     setLoadingTax(true);
     Promise.all([listTaxProfiles(), getQuoteTerms()])
       .then(([taxes, termsData]) => {
-        setTaxProfiles(taxes.filter(t => t.is_enabled));
-        if (termsData) {
-          setTermsTemplate(termsData);
-          setTerms(termsData.terms_and_conditions || '');
-        }
+        const enabled = taxes.filter(t => t.is_enabled);
+        setTaxProfiles(enabled);
+        // Defaults: what this quote saved, else the tax profiles / terms template.
+        const profileRate = (label) => enabled.find(t => (t.label || '').toUpperCase().startsWith(label))?.rate;
+        setTerms(trip?.terms_and_conditions ?? termsData?.terms_and_conditions ?? '');
+        setQuote({
+          adults:         trip?.adults ?? 2,
+          children:       Array.isArray(trip?.children) ? trip.children.length : 0,
+          infants:        trip?.infants ?? 0,
+          gst_rate:       trip?.gst_rate ?? profileRate('GST') ?? 5,
+          tcs_enabled:    trip?.tcs_enabled ?? false,
+          tcs_rate:       trip?.tcs_rate ?? profileRate('TCS') ?? 5,
+          discount:       trip?.discount ?? 0,
+          validity_date:  trip?.validity_date || (termsData?.validity_days ? addDaysISO(termsData.validity_days) : ''),
+          inclusions:     listToLines(trip?.inclusions?.length ? trip.inclusions : termsData?.inclusions),
+          exclusions:     listToLines(trip?.exclusions?.length ? trip.exclusions : termsData?.exclusions),
+        });
       })
       .catch(e => console.error('QuoteDrawer load', e))
       .finally(() => setLoadingTax(false));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const currency = trip?.currency || 'INR';
 
-  const totals = useMemo(() => {
-    const subtotal  = lineItems.reduce((s, c) => s + (c.sell_price || 0), 0);
-    const taxTotal  = taxProfiles.reduce((s, t) => s + (subtotal * t.rate / 100), 0);
-    const grand     = subtotal + taxTotal - (discount || 0);
-    return { subtotal: Math.round(subtotal), taxTotal: Math.round(taxTotal), grand: Math.round(grand) };
-  }, [lineItems, taxProfiles, discount]);
+  const totals = useMemo(() => computeQuoteTotals(lineItems, quote), [lineItems, quote]);
+
+  // Children are stored as a list (name/age); keep existing entries, pad or trim to the count.
+  const childrenList = (count) => {
+    const existing = Array.isArray(trip?.children) ? trip.children : [];
+    const n = Math.max(0, parseInt(count, 10) || 0);
+    return Array.from({ length: n }, (_, i) => existing[i] || {});
+  };
+
+  const handleSaveQuote = async ({ close = false } = {}) => {
+    if (!trip?.id) return;
+    setSavingQuote(true);
+    try {
+      const updated = await updateTrip(trip.id, {
+        adults:        Math.max(0, parseInt(quote.adults, 10) || 0),
+        children:      childrenList(quote.children),
+        infants:       Math.max(0, parseInt(quote.infants, 10) || 0),
+        gst_rate:      parseFloat(quote.gst_rate) || 0,
+        tcs_enabled:   !!quote.tcs_enabled,
+        tcs_rate:      parseFloat(quote.tcs_rate) || 0,
+        discount:      Math.max(0, parseFloat(quote.discount) || 0),
+        validity_date: quote.validity_date || null,
+        inclusions:    linesToList(quote.inclusions),
+        exclusions:    linesToList(quote.exclusions),
+        terms_and_conditions: terms,
+      });
+      if (onTripUpdated && updated) onTripUpdated(updated);
+      toast.success('Quote saved');
+      if (close) onClose();
+    } catch (e) { toast.error('Save failed: ' + e.message); }
+    finally { setSavingQuote(false); }
+  };
 
   const handlePriceChange = useCallback((id, price) => {
     setLineItems(prev => prev.map(item => item.id === id ? { ...item, sell_price: price } : item));
@@ -173,8 +257,21 @@ export function QuoteDrawer({ open, onClose, trip, components }) {
     setBuildingPdf(true);
     try {
       const { buildQuoteSummaryPdf, quoteSummaryFilename } = await import('./quoteSummaryPdf');
+      const taxRows = [
+        { label: `GST (${totals.gstRate}%)`, amount: totals.gst },
+        ...(quote.tcs_enabled ? [{ label: `TCS (${totals.tcsRate}%)`, amount: totals.tcs }] : []),
+      ];
       const blob = buildQuoteSummaryPdf({
-        trip, version, components: lineItems, taxProfiles, discount, totals, terms, currency,
+        trip: {
+          ...trip,
+          adults: parseInt(quote.adults, 10) || 0,
+          children: childrenList(quote.children),
+          infants: parseInt(quote.infants, 10) || 0,
+        },
+        version, components: lineItems, taxRows, discount, totals, terms, currency,
+        validityDate: quote.validity_date,
+        inclusions: linesToList(quote.inclusions),
+        exclusions: linesToList(quote.exclusions),
       });
       setPdfPreview({ blob, filename: quoteSummaryFilename(trip, version) });
     } catch (e) {
@@ -267,49 +364,75 @@ export function QuoteDrawer({ open, onClose, trip, components }) {
             )}
           </div>
 
-          {/* Tax rows */}
-          {!loadingTax && taxProfiles.length > 0 && (
-            <div style={{ borderTop: '1px solid var(--qb-divider)' }}>
-              <div className="px-4 py-2">
-                <p className="text-[10px] uppercase tracking-[0.22em] font-semibold" style={{ color: 'var(--app-muted)' }}>Taxes & Levies</p>
-              </div>
-              {taxProfiles.map(tp => (
-                <div
-                  key={tp.id}
-                  className="flex items-center justify-between px-4 py-2"
-                  style={{ borderBottom: '1px solid var(--qb-divider)' }}
-                  data-testid={`tax-row-${tp.id}`}
-                >
-                  <div>
-                    <p className="text-sm" style={{ color: 'var(--app-fg)' }}>{tp.label}</p>
-                    <p className="text-[10px]" style={{ color: 'var(--app-muted)' }}>{tp.rate}% · {tp.applies_to}</p>
-                  </div>
-                  <p className="text-sm font-bold font-mono" style={{ color: 'var(--app-fg)' }}>
-                    {fmtCurrency(totals.subtotal * tp.rate / 100, currency)}
-                  </p>
-                </div>
-              ))}
+          {/* Quote details: travellers + validity */}
+          <div className="px-4 py-3 space-y-3" style={{ borderTop: '1px solid var(--qb-divider)' }} data-testid="quote-details">
+            <p className="text-[10px] uppercase tracking-[0.22em] font-semibold" style={{ color: 'var(--app-muted)' }}>Quote details</p>
+            <div className="grid grid-cols-4 gap-2">
+              <MiniField label="Adults">
+                <input type="number" min="0" value={quote.adults ?? ''} onChange={e => setQ('adults', e.target.value)} className={smallInput} style={fieldStyle} data-testid="quote-adults" />
+              </MiniField>
+              <MiniField label="Children">
+                <input type="number" min="0" value={quote.children ?? ''} onChange={e => setQ('children', e.target.value)} className={smallInput} style={fieldStyle} data-testid="quote-children" />
+              </MiniField>
+              <MiniField label="Infants">
+                <input type="number" min="0" value={quote.infants ?? ''} onChange={e => setQ('infants', e.target.value)} className={smallInput} style={fieldStyle} data-testid="quote-infants" />
+              </MiniField>
+              <MiniField label="Valid until">
+                <input type="date" value={quote.validity_date || ''} onChange={e => setQ('validity_date', e.target.value)} className={smallInput} style={fieldStyle} data-testid="quote-validity" />
+              </MiniField>
             </div>
-          )}
+          </div>
 
-          {/* Discount row */}
-          <div
-            className="flex items-center justify-between px-4 py-3"
-            style={{ borderTop: '1px solid var(--qb-divider)' }}
-          >
-            <p className="text-sm" style={{ color: 'var(--app-muted)' }}>Discount</p>
+          {/* Subtotal + discount */}
+          <div className="flex items-center justify-between px-4 py-2.5" style={{ borderTop: '1px solid var(--qb-divider)' }}>
+            <p className="text-sm" style={{ color: 'var(--app-muted)' }}>Subtotal</p>
+            <p className="text-sm font-bold font-mono" style={{ color: 'var(--app-fg)' }}>{fmtCurrency(totals.subtotal, currency)}</p>
+          </div>
+          <div className="flex items-center justify-between px-4 py-2.5" style={{ borderTop: '1px solid var(--qb-divider)' }}>
+            <p className="text-sm" style={{ color: 'var(--app-muted)' }}>Discount <span className="text-[10px]">(before tax)</span></p>
             <div className="flex items-center gap-1">
               <span style={{ color: 'var(--app-muted)', fontSize: '12px' }}>-</span>
               <input
                 type="number"
-                value={discount}
-                onChange={e => setDiscount(parseFloat(e.target.value) || 0)}
+                value={quote.discount ?? 0}
+                onChange={e => setQ('discount', e.target.value)}
                 step="100"
                 min="0"
                 className="w-24 h-7 text-sm text-right px-2 rounded border font-mono"
-                style={{ background: 'var(--qb-field)', border: '1px solid var(--qb-field-border)', color: '#fca5a5' }}
+                style={{ background: 'var(--qb-field)', border: '1px solid var(--qb-field-border)', color: 'var(--danger)' }}
                 data-testid="discount-input"
               />
+            </div>
+          </div>
+
+          {/* GST + TCS (old quote builder formula) */}
+          <div style={{ borderTop: '1px solid var(--qb-divider)' }} data-testid="quote-taxes">
+            <div className="flex items-center justify-between px-4 py-2.5" style={{ borderBottom: '1px solid var(--qb-divider)' }}>
+              <div className="flex items-center gap-2">
+                <p className="text-sm" style={{ color: 'var(--app-fg)' }}>GST</p>
+                <input type="number" min="0" max="100" step="0.5" value={quote.gst_rate ?? ''} onChange={e => setQ('gst_rate', e.target.value)}
+                  className="w-16 h-7 text-sm text-right px-2 rounded border font-mono" style={fieldStyle} data-testid="gst-rate-input" />
+                <span className="text-xs" style={{ color: 'var(--app-muted)' }}>% of {fmtCurrency(totals.taxable, currency)}</span>
+              </div>
+              <p className="text-sm font-bold font-mono" style={{ color: 'var(--app-fg)' }}>{fmtCurrency(totals.gst, currency)}</p>
+            </div>
+            <div className="flex items-center justify-between px-4 py-2.5" style={{ borderBottom: '1px solid var(--qb-divider)' }}>
+              <div className="flex items-center gap-2">
+                <label className="flex items-center gap-1.5 text-sm cursor-pointer" style={{ color: 'var(--app-fg)' }}>
+                  <input type="checkbox" checked={!!quote.tcs_enabled} onChange={e => setQ('tcs_enabled', e.target.checked)} data-testid="tcs-enabled-switch" />
+                  TCS
+                </label>
+                {quote.tcs_enabled && (
+                  <>
+                    <input type="number" min="0" max="100" step="0.5" value={quote.tcs_rate ?? ''} onChange={e => setQ('tcs_rate', e.target.value)}
+                      className="w-16 h-7 text-sm text-right px-2 rounded border font-mono" style={fieldStyle} data-testid="tcs-rate-input" />
+                    <span className="text-xs" style={{ color: 'var(--app-muted)' }}>% of total incl. GST</span>
+                  </>
+                )}
+              </div>
+              <p className="text-sm font-bold font-mono" style={{ color: quote.tcs_enabled ? 'var(--app-fg)' : 'var(--app-muted)' }}>
+                {quote.tcs_enabled ? fmtCurrency(totals.tcs, currency) : 'Off'}
+              </p>
             </div>
           </div>
 
@@ -334,8 +457,27 @@ export function QuoteDrawer({ open, onClose, trip, components }) {
           {/* Breakdown chips */}
           <div className="flex items-center gap-3 px-4 pb-4 flex-wrap">
             <span className="text-[10px] font-mono" style={{ color: 'var(--app-muted)' }}>Subtotal: {fmtCurrency(totals.subtotal, currency)}</span>
-            <span className="text-[10px] font-mono" style={{ color: 'var(--app-muted)' }}>Tax: +{fmtCurrency(totals.taxTotal, currency)}</span>
-            {discount > 0 && <span className="text-[10px] font-mono" style={{ color: '#fca5a5' }}>Disc: -{fmtCurrency(discount, currency)}</span>}
+            {discount > 0 && <span className="text-[10px] font-mono" style={{ color: 'var(--danger)' }}>Disc: -{fmtCurrency(totals.discount, currency)}</span>}
+            <span className="text-[10px] font-mono" style={{ color: 'var(--app-muted)' }}>GST: +{fmtCurrency(totals.gst, currency)}</span>
+            {quote.tcs_enabled && <span className="text-[10px] font-mono" style={{ color: 'var(--app-muted)' }}>TCS: +{fmtCurrency(totals.tcs, currency)}</span>}
+          </div>
+
+          {/* Inclusions / exclusions (one per line) */}
+          <div className="mx-4 mb-3 grid grid-cols-2 gap-3" data-testid="quote-inc-exc">
+            {[['inclusions', 'Inclusions', 'Return flights\nDaily breakfast'], ['exclusions', 'Exclusions', 'Visa fees\nPersonal expenses']].map(([k, label, ph]) => (
+              <div key={k} className="rounded-xl p-3" style={{ background: 'var(--surface-2)', border: '1px solid var(--stroke-soft)' }}>
+                <p className="text-[10px] uppercase tracking-[0.22em] font-semibold mb-2" style={{ color: 'var(--app-muted)' }}>{label} <span className="normal-case tracking-normal">(one per line)</span></p>
+                <textarea
+                  value={quote[k] || ''}
+                  onChange={e => setQ(k, e.target.value)}
+                  rows={5}
+                  placeholder={ph}
+                  className="w-full text-xs rounded-lg p-2 resize-none"
+                  style={{ ...fieldStyle, outline: 'none' }}
+                  data-testid={`quote-${k}`}
+                />
+              </div>
+            ))}
           </div>
 
           {/* T&C section */}
@@ -398,12 +540,14 @@ export function QuoteDrawer({ open, onClose, trip, components }) {
               Download PDF
             </Button>
             <Button
-              onClick={onClose}
+              onClick={() => handleSaveQuote({ close: true })}
+              disabled={savingQuote}
               className="h-8 px-4 text-xs"
               style={{ background: 'var(--cta)', color: 'var(--app-bg)' }}
               data-testid="quote-close-btn"
             >
-              Done
+              {savingQuote ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <Save className="w-3.5 h-3.5 mr-1.5" />}
+              Save &amp; close
             </Button>
           </div>
         </div>

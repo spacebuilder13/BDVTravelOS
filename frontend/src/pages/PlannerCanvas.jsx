@@ -395,12 +395,14 @@ export default function PlannerCanvas() {
         onClose={() => setShowQuoteDrawer(false)}
         trip={trip}
         components={components}
+        onTripUpdated={setTrip}
       />
 
       <ComponentEditModal
         open={editModalOpen}
         onClose={closeEditModal}
         tripId={tripId}
+        trip={trip}
         component={editComponent}
         defaultType={addComponentType}
         onSaved={handleComponentSaved}

@@ -125,14 +125,48 @@ const fmtDateTime = (str) => {
 
 const fmtDateOnly = (str) => fmtDateTime(str).replace(/ \d{2}:\d{2}$/, '');
 
+// One or two short lines of the detail fields (flight, hotel, rate) under the title.
+const RATE_LABELS = { per_person: 'per person', per_vehicle: 'per vehicle', per_group: 'per group' };
+export function componentDetailText(c) {
+  const d = c?.details_json || {};
+  const out = [];
+  const route = [d.from_location, d.to_location].filter(Boolean).join(' - ');
+  const carrier = [d.carrier_name, d.carrier_code].filter(Boolean).join(' ');
+  const routeLine = [route, carrier, d.travel_class].filter(Boolean).join(' | ');
+  if (routeLine) out.push(routeLine);
+  if (Array.isArray(d.stopovers) && d.stopovers.length) {
+    out.push('Via ' + d.stopovers.map(s => [s.city, s.duration].filter(Boolean).join(' ')).join(', '));
+  }
+  if (c?.type === 'flight') {
+    const fares = [['A', d.fare_adult, d.no_adults], ['C', d.fare_child, d.no_children], ['I', d.fare_infant, d.no_infants]]
+      .filter(([, f, n]) => f != null && n)
+      .map(([k, f, n]) => `${n}${k} x ${f}`);
+    if (fares.length) out.push('Fares: ' + fares.join(', '));
+  }
+  if (c?.type === 'stay') {
+    const hotel = [d.hotel_name, d.city].filter(Boolean).join(', ');
+    const room = [d.room_type, d.meal_plan, d.no_of_rooms ? `${d.no_of_rooms} room${d.no_of_rooms === 1 ? '' : 's'}` : null,
+      d.rate_per_night != null ? `${d.rate_per_night}/night` : null].filter(Boolean).join(' | ');
+    if (hotel) out.push(hotel);
+    if (room) out.push(room);
+  }
+  if (d.unit_price != null && c?.type !== 'flight' && c?.type !== 'stay') {
+    out.push(`${d.qty ?? 1} x ${d.unit_price}${d.rate_type ? ' ' + RATE_LABELS[d.rate_type] : ''}`);
+  }
+  return out;
+}
+
 // ── Main ─────────────────────────────────────────────────────────────────────
 /**
  * @param {object}   p
  * @param {object}   p.trip         trip record (client_name, quote_no, start_date, end_date, total_nights, adults, children)
  * @param {number}   p.version      quote version shown in the drawer
  * @param {object[]} p.components   drawer line items (with on-screen sell_price edits)
- * @param {object[]} p.taxProfiles  enabled tax profiles ({ label, rate })
- * @param {number}   p.discount     drawer discount
+ * @param {object[]} p.taxRows      tax lines ({ label, amount }), e.g. GST and TCS
+ * @param {number}   p.discount     drawer discount (taken off before tax)
+ * @param {string}   [p.validityDate] quote valid until (YYYY-MM-DD)
+ * @param {string[]} [p.inclusions]
+ * @param {string[]} [p.exclusions]
  * @param {object}   p.totals       drawer totals ({ subtotal, taxTotal, grand })
  * @param {string}   p.terms        drawer terms text
  * @param {string}   p.currency     trip currency code (sell price / totals)
@@ -140,8 +174,9 @@ const fmtDateOnly = (str) => fmtDateTime(str).replace(/ \d{2}:\d{2}$/, '');
  * @returns {Blob} application/pdf
  */
 export function buildQuoteSummaryPdf({
-  trip, version, components = [], taxProfiles = [], discount = 0,
+  trip, version, components = [], taxRows = [], discount = 0,
   totals = {}, terms = '', currency = 'INR', generatedAt = new Date(),
+  validityDate = '', inclusions = [], exclusions = [],
 }) {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   let y = TOP_Y;
@@ -175,9 +210,10 @@ export function buildQuoteSummaryPdf({
 
   const adults = toNum(trip?.adults);
   const kids = Array.isArray(trip?.children) ? trip.children.length : 0;
-  const paxText = adults === null && !kids
+  const infants = toNum(trip?.infants) || 0;
+  const paxText = adults === null && !kids && !infants
     ? '-'
-    : `${adults ?? 0} adult${adults === 1 ? '' : 's'}${kids ? `, ${kids} child${kids === 1 ? '' : 'ren'}` : ''}`;
+    : `${adults ?? 0} adult${adults === 1 ? '' : 's'}${kids ? `, ${kids} child${kids === 1 ? '' : 'ren'}` : ''}${infants ? `, ${infants} infant${infants === 1 ? '' : 's'}` : ''}`;
   const nights = toNum(trip?.total_nights);
   const datesText = isEmpty(trip?.start_date) && isEmpty(trip?.end_date)
     ? '-'
@@ -190,6 +226,7 @@ export function buildQuoteSummaryPdf({
     ['Trip Dates',      datesText],
     ['Pax',             paxText],
     ['Generated',       `${generatedAt.getDate()} ${MONTHS[generatedAt.getMonth()]} ${generatedAt.getFullYear()}`],
+    ['Valid until',     fmtDateOnly(validityDate) || '-'],
   ];
   const infoRowH = 6.5;
   const infoH = Math.ceil(info.length / 2) * infoRowH + 4;
@@ -255,6 +292,9 @@ export function buildQuoteSummaryPdf({
     const titleLines = wrap(orDash(c.title), titleCol.w - 2);
     setText(7, 'normal', BLACK);
     const typeLabel = isEmpty(c.type) ? '-' : clean(TYPE_LABELS[c.type] || c.type);
+    setText(6.5, 'normal', DGRAY);
+    const detailLines = componentDetailText(c).flatMap(t => wrap(clean(t), titleCol.w - 2));
+    setText(7, 'normal', BLACK);
     const supLines = [
       ...wrap(orDash(c.supplier_name), supCol.w),
       ...wrap(`Ref: ${orDash(c.reference_no)}`, supCol.w),
@@ -271,7 +311,7 @@ export function buildQuoteSummaryPdf({
     const netLines = wrap(netStr, cols[4].w);
     const sellLines = wrap(money(c.sell_price, currency), cols[5].w);
 
-    const nLines = Math.max(titleLines.length + 1, supLines.length, dateLines.length, netLines.length, sellLines.length);
+    const nLines = Math.max(titleLines.length + 1 + detailLines.length, supLines.length, dateLines.length, netLines.length, sellLines.length);
     const rowH = nLines * LINE_H + 3;
 
     if (checkPage(rowH + 1)) drawTableHeader();
@@ -289,6 +329,7 @@ export function buildQuoteSummaryPdf({
     titleLines.forEach((l, i) => doc.text(l, titleCol.x + 4, ty + i * LINE_H));
     setText(6.5, 'normal', DGRAY);
     doc.text(typeLabel, titleCol.x + 4, ty + titleLines.length * LINE_H);
+    detailLines.forEach((l, i) => doc.text(l, titleCol.x + 4, ty + (titleLines.length + 1 + i) * LINE_H));
 
     setText(7, 'normal', BLACK);
     supLines.forEach((l, i) => doc.text(l, supCol.x + 1.5, ty + i * LINE_H));
@@ -329,12 +370,9 @@ export function buildQuoteSummaryPdf({
   const disc = toNum(discount) || 0;
   const totalRows = [
     { label: 'Subtotal', value: money(subtotal, currency) },
-    ...taxProfiles.map(t => ({
-      label: `${orDash(t.label)} (${toNum(t.rate) ?? 0}%)`,
-      // Rounded per line, exactly as the drawer displays it.
-      value: money(Math.round(subtotal * (toNum(t.rate) || 0) / 100), currency),
-    })),
     ...(disc > 0 ? [{ label: 'Discount', value: `- ${money(disc, currency)}` }] : []),
+    // Same rounded amounts the drawer shows.
+    ...taxRows.map(t => ({ label: orDash(t.label), value: money(toNum(t.amount) || 0, currency) })),
   ];
 
   checkPage(totalRows.length * 7.5 + 20);
@@ -357,7 +395,22 @@ export function buildQuoteSummaryPdf({
   doc.text(money(totals.grand, currency), PAGE_W - MARGIN - 4, y + 6.2, { align: 'right' });
   y += 16;
 
-  // ── 5. Terms & conditions ──────────────────────────────────────────────────
+  // ── 5. Inclusions / exclusions ─────────────────────────────────────────────
+  [['INCLUSIONS', inclusions], ['EXCLUSIONS', exclusions]].forEach(([title, list]) => {
+    if (!Array.isArray(list) || list.length === 0) return;
+    sectionHeader(title);
+    list.forEach(item => {
+      doc.splitTextToSize(`- ${clean(item)}`, CONTENT_W - 8).forEach(l => {
+        checkPage(5);
+        setText(8, 'normal', DGRAY);
+        doc.text(l, MARGIN + 4, y + 3.5);
+        y += 4.6;
+      });
+    });
+    y += 4;
+  });
+
+  // ── 6. Terms & conditions ──────────────────────────────────────────────────
   checkPage(24);
   sectionHeader('TERMS & CONDITIONS');
   setText(8, 'normal', DGRAY);
@@ -372,7 +425,7 @@ export function buildQuoteSummaryPdf({
     y += 4.6;
   });
 
-  // ── 6. Every page: INTERNAL banner + footer ────────────────────────────────
+  // ── 7. Every page: INTERNAL banner + footer ────────────────────────────────
   const pages = doc.getNumberOfPages();
   for (let i = 1; i <= pages; i++) {
     doc.setPage(i);
