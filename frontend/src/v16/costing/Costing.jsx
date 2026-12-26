@@ -2,11 +2,12 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Download, FileText, Plus } from 'lucide-react';
 import Modal from '../Modal';
 import { shortDate } from '../leads/format';
-import { PageHead, Panel } from '../leads/parts';
+import { PageHead, Panel, Tabs } from '../leads/parts';
 import { useLeaveGuard } from '../useLeaveGuard';
 import Domestic from './Domestic';
 import Flights from './Flights';
 import International from './International';
+import Package from './Package';
 import Start from './Start';
 import { newRow, nightsOf, toFile } from './draft';
 import { Entry, Section, Sheet, rupees, setAt } from './sheet';
@@ -36,7 +37,7 @@ function Summary({ draft, price }) {
     <Section title="Costing summary" icon={FileText} tone="final" action={<span className="v16-tag blue">{draft.kind === 'domestic' ? 'Domestic' : 'International'}</span>}>
       {facts([
         ...(draft.source === 'dmc' && draft.kind === 'international' ? [] : [['Stay', `${nights} night${nights === 1 ? '' : 's'}`]]), ['Flights', rupees(c?.flights)],
-        ['Visa & insurance', rupees(c?.documents)], ['Land incl. GST', rupees(c?.land)], ...(draft.kind === 'international' ? [['TCS', rupees(c?.tcs)]] : []),
+        ['Visa & insurance', rupees(c?.documents)], ['Land incl. GST', rupees(c?.land)], ...(draft.extras.length ? [['Supplementary costs', rupees(c?.extras)]] : []), ...(draft.kind === 'international' ? [['TCS', rupees(c?.tcs)]] : []),
       ])}
       <div className="v16-cost-client"><span>Client total · INR</span><strong data-testid="v16-client-total">{c ? rupees(c.total) : 'Pending'}</strong></div>
       <h3 className="v16-section">Internal only</h3>
@@ -49,7 +50,9 @@ function Summary({ draft, price }) {
 function Editor({ start, onDirty, onNew }) {
   const [draft, setDraft] = useState(start);
   const { price, workings, problems, working, failed, retry } = usePrice(draft);
-  const change = useCallback((next) => { setDraft(next); onDirty(true); }, [onDirty]);
+  const [tab, setTab] = useState('costing');
+  const [reviewed, setReviewed] = useState(false);
+  const change = useCallback((next) => { setDraft(next); setReviewed(false); onDirty(true); }, [onDirty]);
   const sheet = useMemo(() => ({
     draft,
     set: (path, value) => change(d => setAt(d, path, value)),
@@ -79,18 +82,20 @@ function Editor({ start, onDirty, onNew }) {
         <button type="button" className="v16-btn active" onClick={onNew}><Plus size={18} />New costing</button>
         <button type="button" className="v16-btn primary" onClick={download}><Download size={18} />Download draft</button>
       </PageHead>
+      <Tabs label="Trip costing" options={[{ id: 'costing', name: 'Costing' }, { id: 'package', name: 'Quote / package details' }]} value={tab} onChange={setTab} />
       <div className="v16-stack">
         <p className="v16-panel v16-card v16-costing-note"><b>For testing only.</b> Nothing here is saved to TravelOS or used in a client quote. Download the draft to keep your work. It holds supplier prices, so don’t send it to a client.</p>
-        <details className="v16-panel v16-card">
+        {tab === 'costing' && <><details className="v16-panel v16-card">
           <summary>Enquiry · {[trip.client_name, trip.destination, trip.start && shortDate(trip.start)].filter(Boolean).join(' · ')}</summary>
           <div className="v16-line">
             <Entry label="Client" path="trip.client_name" /><Entry label="Destination" path="trip.destination" />
-            <Entry label="Start" path="trip.start" type="date" /><Entry label="End" path="trip.end" type="date" /><Entry label="Remarks" path="trip.notes" />
+            <Entry label="Start" path="trip.start" type="date" /><Entry label="End" path="trip.end" type="date" /><Entry label="Private notes" path="trip.notes" />
           </div>
         </details>
         <Travellers />
         <Flights workings={workings} price={price} />
-        <Trip workings={workings} price={price} />
+        <Trip workings={workings} price={price} /></>}
+        {tab === 'package' && <Package price={price} workings={workings} reviewed={reviewed} onReview={setReviewed} />}
         {failed && <div className="v16-panel v16-card v16-between" role="alert"><span className="v16-error">The price could not be worked out. Your entries are still here.</span><button type="button" className="v16-btn" onClick={retry}>Try again</button></div>}
         {!!problems.length && <div className="v16-panel v16-card" data-testid="v16-to-fix"><h2>Before this has a price</h2><ul className="v16-fix">{problems.map(p => <li key={p}>{p}</li>)}</ul></div>}
         <div aria-busy={working}><Summary draft={draft} price={price} /></div>
