@@ -92,6 +92,11 @@ async def get_current_user(
       1. httpOnly cookie `bdvv_token` (preferred, set by /auth/login)
       2. Authorization: Bearer <token> header (backward-compat / mobile clients)
     """
+    # The role policy (enforce_role_policy) may already have loaded the user
+    # for this request. Reuse it instead of hitting Mongo twice.
+    cached = getattr(request.state, "current_user", None)
+    if cached is not None:
+        return cached
     token: Optional[str] = None
     # 1. Try Authorization header first (explicit Bearer wins over cookie)
     if credentials and credentials.credentials:
@@ -109,9 +114,120 @@ async def get_current_user(
         user = await db.staff.find_one({"id": user_id})
         if not user:
             raise HTTPException(status_code=401, detail="User not found")
-        return serialize_doc({k: v for k, v in user.items() if k not in ['_id', 'pin_hash']})
+        current = serialize_doc({k: v for k, v in user.items() if k not in ['_id', 'pin_hash']})
+        request.state.current_user = current
+        return current
     except JWTError:
         raise HTTPException(status_code=401, detail="Invalid token")
+
+
+# ── Role policy: who may change what, checked on the server ──────────────────
+# The sidebar hides screens by role (frontend/src/components/Sidebar.jsx), but
+# hiding a menu item does not stop a direct API call. This table is the server
+# side of the same rules, applied to every /api route in one place.
+#
+# Rules:
+#   • Reading (GET) stays open to every logged-in user. The Dashboard, the
+#     search bar and Compass AI read across modules for every role.
+#   • Changing data (POST, PUT, PATCH, DELETE) needs one of the roles below.
+#   • Routes not listed here (auth, alerts, Compass AI chat) are unchanged.
+#
+# Keep this in step with the sidebar's `roles` lists when a screen changes.
+
+ROLE_ADMIN = {"admin"}
+ROLE_CRM = {"admin", "sales", "operations"}          # Leads & Clients, quotes
+ROLE_PLANNER = {"admin", "sales"}                    # Trip Planner, Itinerary Designer
+ROLE_VISA = {"admin", "operations", "sales"}         # Visa & Documents
+ROLE_TRANSPORT = {"admin", "operations"}             # Transport
+ROLE_RESEARCH = {"admin", "sales", "operations"}     # Supplier Browser, Maps, places, sources
+ROLE_EVERYONE = None                                 # any logged-in user
+
+# Route-template prefix → roles allowed to change data under it.
+# The longest matching prefix wins.
+WRITE_ROLE_POLICY: Dict[str, Optional[set]] = {
+    # Settings and admin tools
+    "/api/settings":                    ROLE_ADMIN,
+    "/api/staff":                       ROLE_ADMIN,
+    "/api/tax-profiles":                ROLE_ADMIN,
+    # The Trip Planner quote drawer's "Save as template" writes here too.
+    "/api/quote-terms-template":        ROLE_PLANNER,
+    "/api/admin":                       ROLE_ADMIN,
+    "/api/destinations/sync-from-sheets": ROLE_ADMIN,
+    # Leads & Clients
+    "/api/enquiries":                   ROLE_CRM,
+    "/api/clients":                     ROLE_CRM,
+    "/api/quotes":                      ROLE_CRM,
+    # Trip Planner and Itinerary Designer
+    "/api/trips":                       ROLE_PLANNER,
+    "/api/stays":                       ROLE_PLANNER,
+    "/api/pins":                        ROLE_PLANNER,
+    "/api/itineraries":                 ROLE_PLANNER,
+    "/api/itinerary":                   ROLE_PLANNER,
+    # Services
+    "/api/visa-applications":           ROLE_VISA,
+    "/api/transport":                   ROLE_TRANSPORT,
+    "/api/quick-links":                 ROLE_RESEARCH,
+    "/api/sources":                     ROLE_RESEARCH,
+    "/api/places":                      ROLE_RESEARCH,
+    "/api/sites":                       ROLE_RESEARCH,
+}
+
+# Exact (method, route) exceptions to the table above.
+WRITE_ROLE_EXCEPTIONS: Dict[tuple, Optional[set]] = {
+    # The Dashboard's quick "New enquiry" form is shown to every role.
+    ("POST", "/api/enquiries"): ROLE_EVERYONE,
+}
+
+# Uploads go to /api/file-upload/{module}/...; the module decides who may write.
+UPLOAD_MODULE_ROLES: Dict[str, Optional[set]] = {
+    "enquiries":        ROLE_EVERYONE,   # screenshot attached to a Dashboard enquiry
+    "visa":             ROLE_VISA,
+    "itinerary_blocks": ROLE_PLANNER,
+}
+
+WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+def _write_roles_for(method: str, route_path: str, path_params: dict):
+    """Return (is_restricted, allowed_roles) for a write request."""
+    if (method, route_path) in WRITE_ROLE_EXCEPTIONS:
+        return True, WRITE_ROLE_EXCEPTIONS[(method, route_path)]
+    if route_path.startswith("/api/file-upload/"):
+        module = path_params.get("module", "")
+        if module not in UPLOAD_MODULE_ROLES:
+            raise HTTPException(status_code=400, detail="Unknown upload module")
+        return True, UPLOAD_MODULE_ROLES[module]
+    best = None
+    for prefix in WRITE_ROLE_POLICY:
+        if route_path == prefix or route_path.startswith(prefix + "/"):
+            if best is None or len(prefix) > len(best):
+                best = prefix
+    if best is None:
+        return False, None
+    return True, WRITE_ROLE_POLICY[best]
+
+
+async def enforce_role_policy(
+    request: FastAPIRequest,
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
+):
+    """Router-wide dependency: refuse writes from roles the screen isn't for."""
+    method = request.method.upper()
+    if method not in WRITE_METHODS:
+        return
+    route = request.scope.get("route")
+    route_path = getattr(route, "path", request.url.path)
+    restricted, allowed = _write_roles_for(method, route_path, request.path_params)
+    if not restricted:
+        return
+    user = await get_current_user(request, credentials)
+    if allowed is ROLE_EVERYONE:
+        return
+    if user.get("role") not in allowed:
+        logger.warning(
+            "Role policy refused %s %s for role=%s", method, route_path, user.get("role")
+        )
+        raise HTTPException(status_code=403, detail="Your role can't make this change")
 
 
 # ── Protected admin names (cannot be deleted) ────────────────────────────────
@@ -5713,7 +5829,8 @@ async def run_migration(current_user: dict = Depends(get_current_user)):
     return report
 
 
-app.include_router(api_router)
+# Every /api route passes through the role policy (see WRITE_ROLE_POLICY).
+app.include_router(api_router, dependencies=[Depends(enforce_role_policy)])
 
 # ── Serve uploaded files as static (/api/uploads/...)  ─────────────────────
 app.mount("/api/uploads", StaticFiles(directory=str(UPLOADS_DIR)), name="uploads")
