@@ -189,6 +189,14 @@ const BLOCK_FIELDS = {
   ],
 };
 
+/** The PDF's built-in font holds only Western letters. One other character garbles the whole line, so replace those. */
+const printable = (value) => String(value ?? '')
+  .replace(/\s*→\s*/g, ' to ').replace(/₹\s*/g, 'Rs ')
+  .replace(/[^\n\x20-\x7e\xa0-\xff–—‘’“”•…€™›]/gu, c => {
+    const plain = c.normalize('NFKD').replace(/\p{M}/gu, '');
+    return /^[\x20-\x7e]+$/.test(plain) ? plain : /[\p{L}\p{N}]/u.test(c) ? '?' : '';
+  });
+
 // ── Helper functions ──────────────────────────────────────────────────────────
 const mapsUrl  = (addr) => addr ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}` : null;
 const directionsUrl = (from, to, mode = 'walking') => {
@@ -1120,6 +1128,11 @@ const ItineraryBuilder = ({ itinerary, onBack, onSaved }) => {
 
       // ── jsPDF document ────────────────────────────────────────────────────────
       const doc = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
+      const { text, splitTextToSize, getTextWidth } = doc;
+      doc.text = (value, ...rest) => text.call(doc, Array.isArray(value) ? value.map(printable) : printable(value), ...rest);
+      doc.splitTextToSize = (value, ...rest) => splitTextToSize.call(doc, printable(value), ...rest);
+      doc.getTextWidth = (value) => getTextWidth.call(doc, printable(value));
+      const BODY_BOT = PH - 13;
       let pageNum = 1;
 
       // ── Footer helper (gold bar, called on every content page) ────────────────
@@ -1625,7 +1638,6 @@ const ItineraryBuilder = ({ itinerary, onBack, onSaved }) => {
       // ═════════════════════════════════════════════════════════════════════════
       // DAY PAGES
       // ═════════════════════════════════════════════════════════════════════════
-      const BODY_BOT = PH - 13;
       const HDR_H    = 26;
 
       (local.days || []).forEach((day) => {
