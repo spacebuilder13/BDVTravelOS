@@ -6,8 +6,9 @@ from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel
-from typing import Optional, List, Any, Dict
+from decimal import Decimal, ROUND_HALF_UP
+from pydantic import BaseModel, ConfigDict, Field
+from typing import Annotated, Any, Dict, List, Literal, Optional, Union
 import uuid
 from datetime import datetime, timezone, timedelta
 import re
@@ -194,6 +195,7 @@ WRITE_ROLE_POLICY: Dict[str, Optional[set]] = {
     "/api/enquiries":                   ROLE_CRM,
     "/api/clients":                     ROLE_CRM,
     "/api/quotes":                      ROLE_CRM,
+    "/api/pricing":                     ROLE_CRM,
     # Trip Planner and Itinerary Designer
     "/api/trips":                       ROLE_PLANNER,
     "/api/stays":                       ROLE_PLANNER,
@@ -1262,6 +1264,369 @@ def compute_quote_totals(
         "tcs_amount": tcs_amount,
         "grand_total_base": grand_total,
     }
+
+
+# ── V16 pricing engine ───────────────────────────────────────────────────────
+# Works out a domestic or international trip price from supplier costs. It saves
+# nothing and existing quotes do not use it: compute_quote_totals above still
+# prices those. The tax methods are the agency's worksheet rules and need the
+# accountant's sign-off before any client quote uses them.
+#
+# Amounts stay exact until the result, then round half-up to the paisa.
+
+PriceAmount = Annotated[Decimal, Field(ge=0, le=1_000_000_000)]
+PricePercent = Annotated[Decimal, Field(ge=0, le=100)]
+PriceRoe = Annotated[Decimal, Field(gt=0, le=100_000)]
+PriceCount = Annotated[int, Field(ge=0, le=1000)]
+
+
+class PriceModel(BaseModel):
+    # A misspelt field must fail, not silently drop a cost.
+    model_config = ConfigDict(extra="forbid")
+
+
+class PriceTravellers(PriceModel):
+    adults: Annotated[int, Field(ge=1, le=1000)]
+    children_with_bed: PriceCount = 0
+    children_without_bed: PriceCount = 0
+    infants: PriceCount = 0
+
+    @property
+    def children(self) -> int:
+        return self.children_with_bed + self.children_without_bed
+
+    @property
+    def total(self) -> int:
+        return self.adults + self.children + self.infants
+
+
+class PricePerPerson(PriceModel):
+    """A price per adult. A blank child or infant price copies the adult's; 0 is free."""
+    label: str = ""
+    adult: PriceAmount = Decimal(0)
+    child: Optional[PriceAmount] = None
+    infant: Optional[PriceAmount] = None
+    roe: PriceRoe = Decimal(1)   # INR for one unit of the currency it was entered in
+
+    def price_for(self, who: str) -> Decimal:
+        own = getattr(self, who)
+        return self.adult if own is None else own
+
+
+class PriceFlight(PricePerPerson):
+    group_total: Optional[PriceAmount] = None   # one fare for everyone, instead of per person
+
+
+class PriceExtra(PriceModel):
+    label: Annotated[str, Field(min_length=1)]
+    qty: Annotated[int, Field(ge=1, le=1000)] = 1
+    price: Annotated[Decimal, Field(gt=0, le=1_000_000_000)]
+    cost: PriceAmount = Decimal(0)
+
+
+class PriceVehicle(PriceModel):
+    label: str = ""
+    cost: PriceAmount
+    purchase_gst: PricePercent = Decimal(5)
+    markup: PriceAmount = Decimal(0)
+    sale_gst: PricePercent = Decimal(5)
+
+
+class PriceRoomRate(PriceModel):
+    # "included": this stay is already covered by another hotel's package price.
+    basis: Literal["per_night", "package", "included"] = "per_night"
+    rate: PriceAmount = Decimal(0)
+    supplier_tax: PricePercent = Decimal(0)
+    charges: PriceAmount = Decimal(0)
+    discount: PriceAmount = Decimal(0)
+
+
+class PriceHotel(PriceModel):
+    label: str = ""
+    nights: Annotated[int, Field(ge=1, le=366)]
+    double_room: PriceRoomRate = Field(default_factory=PriceRoomRate)
+    extra_adult: PriceRoomRate = Field(default_factory=PriceRoomRate)
+    child_with_bed: PriceRoomRate = Field(default_factory=PriceRoomRate)
+    child_without_bed: PriceRoomRate = Field(default_factory=PriceRoomRate)
+
+
+class PriceActivity(PriceModel):
+    label: str = ""
+    basis: Literal["trip", "adult", "child", "infant", "person", "room"] = "trip"
+    cost: PriceAmount
+    markup: PriceAmount = Decimal(0)
+    gst: PricePercent = Decimal(0)
+
+
+class PriceTripBase(PriceModel):
+    travellers: PriceTravellers
+    flights: List[PriceFlight] = []
+    airfare_fee: PriceAmount = Decimal(0)    # our fee, once for the group
+    documents: List[PricePerPerson] = []     # visa and insurance
+    extras: List[PriceExtra] = []
+
+
+class DomesticPriceRequest(PriceTripBase):
+    kind: Literal["domestic"]
+    rooms: PriceCount = 0
+    gst_method: Literal["gst_5", "gst_18", "gst_18_on_charges"]
+    transport_split: Literal["adults", "adults_and_children"] = "adults"
+    vehicles: List[PriceVehicle] = []
+    hotels: List[PriceHotel] = []
+    activities: List[PriceActivity] = []
+
+
+class DmcPrice(PriceModel):
+    amount: Annotated[Decimal, Field(gt=0, le=1_000_000_000)]
+    basis: Literal["person", "group"] = "person"
+
+
+class InternationalPriceRequest(PriceTripBase):
+    kind: Literal["international"]
+    currency: Annotated[str, Field(pattern=r"^[A-Z]{3}$")]
+    roe: Optional[PriceRoe] = None           # the advisor's rate, never looked up
+    roe_adjustment: Annotated[Decimal, Field(ge=-100_000, le=100_000)] = Decimal(0)
+    # Prices in the land currency. A stay's price covers the whole stay, not a night.
+    stays: List[PricePerPerson] = []
+    services: List[PricePerPerson] = []
+    dmc: Optional[DmcPrice] = None           # one supplier price, instead of stays and services
+    charges: PricePerPerson = Field(default_factory=PricePerPerson)
+    charges_basis: Literal["person", "group"] = "person"
+    charges_in_inr: bool = False
+    gst: PricePercent = Decimal(5)
+    tcs: PricePercent = Decimal(2)
+
+
+def _paise(value: Decimal) -> float:
+    return float(value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
+
+def _price_result(problems: list, currency: str, lines: list, client: dict, internal: dict) -> dict:
+    """`client` is safe to show a client. `internal` holds supplier costs and margin.
+
+    With a problem there is no price at all, so a half-filled one can't be quoted.
+    """
+    if not problems and client["total"] <= 0:
+        problems = ["Add priced services to the quote."]
+    if problems:
+        return {"ready": False, "problems": problems, "client": None, "internal": None}
+    return {
+        "ready": True,
+        "problems": [],
+        "client": {
+            "currency": currency,
+            "lines": [
+                {"label": label, "unit_price": _paise(unit), "qty": qty, "amount": _paise(unit * qty)}
+                for label, unit, qty in lines if qty and unit
+            ],
+            **{k: _paise(v) for k, v in client.items()},
+        },
+        "internal": {k: _paise(v) for k, v in internal.items()},
+    }
+
+
+def _hotel_room_price(rate: PriceRoomRate, nights: int, gst_method: str) -> dict:
+    """One room or one person for one hotel stay."""
+    purchase = rate.rate * (nights if rate.basis == "per_night" else 1)
+    supplier_tax = purchase * (18 if gst_method == "gst_18" else rate.supplier_tax) / 100
+    margin = rate.charges - rate.discount
+    if gst_method == "gst_18":
+        # The hotel's GST is claimed back, so it is not part of the sale.
+        base = purchase + margin
+        sale_gst = base * 18 / 100
+        credit = supplier_tax
+    else:
+        base = purchase + supplier_tax + margin
+        # On "18% on charges" a discount does not reduce the tax.
+        sale_gst = rate.charges * 18 / 100 if gst_method == "gst_18_on_charges" else base * 5 / 100
+        credit = Decimal(0)
+    return {
+        "cost": purchase + supplier_tax, "supplier_tax": supplier_tax, "base": base,
+        "sale_gst": sale_gst, "credit": credit, "sale": base + sale_gst,
+    }
+
+
+def compute_domestic_price(req: DomesticPriceRequest) -> dict:
+    t = req.travellers
+    zero = Decimal(0)
+    problems: List[str] = []
+    lines: List[tuple] = []
+    supplier = purchase_gst = sale_gst = credit = land = zero
+
+    # Everyone on a domestic trip pays the same fare.
+    flights = sum(
+        ((f.group_total if f.group_total is not None else f.adult * t.total) * f.roe for f in req.flights), zero
+    )
+    if req.flights and not flights:
+        problems.append("Add a fare or remove unpriced flights.")
+    supplier += flights
+    lines.append(("Flights", flights / t.total, t.total))
+    lines.append(("Airfare fee", req.airfare_fee, 1))
+
+    documents = zero
+    for d in req.documents:
+        for who, count in (("adult", t.adults), ("child", t.children), ("infant", t.infants)):
+            price = d.price_for(who) * d.roe
+            documents += price * count
+            lines.append((f"{d.label} · {who.capitalize()}", price, count))
+    supplier += documents
+
+    transport = zero
+    for v in req.vehicles:
+        tax = v.cost * v.purchase_gst / 100
+        net = v.cost + tax + v.markup
+        gst = net * v.sale_gst / 100
+        purchase_gst += tax
+        sale_gst += gst
+        supplier += v.cost + tax
+        transport += net + gst
+
+    if req.hotels:
+        if not req.rooms or t.adults < req.rooms * 2:
+            problems.append(
+                "Domestic double-room pricing needs two adults per room. Review single occupancy separately."
+            )
+        # Transport is shared out by seat: two in a double room, one for everyone else who pays.
+        children_pay = req.transport_split == "adults_and_children"
+        seat = transport / (t.adults + (t.children if children_pay else 0))
+        rooms = (
+            ("double_room", "Double room", req.rooms, 2),
+            ("extra_adult", "Extra adult", max(0, t.adults - 2 * req.rooms), 1),
+            ("child_with_bed", "Child with bed", t.children_with_bed, int(children_pay)),
+            ("child_without_bed", "Child without bed", t.children_without_bed, int(children_pay)),
+        )
+        for field, label, qty, seats in rooms:
+            if not qty:
+                continue
+            rates = [(h, getattr(h, field)) for h in req.hotels]
+            has_package = any(r.basis == "package" and r.rate for _, r in rates)
+            unit = seat * seats
+            for hotel, rate in rates:
+                if rate.basis == "included":
+                    if not has_package:
+                        problems.append(f"Add a package price for {label.lower()}.")
+                    continue
+                if not rate.rate:
+                    problems.append(f"Enter a {label.lower()} rate for {hotel.label or 'each hotel'}.")
+                p = _hotel_room_price(rate, hotel.nights, req.gst_method)
+                if p["base"] < 0:
+                    problems.append(f"The discount is more than the {label.lower()} price.")
+                unit += p["sale"]
+                supplier += p["cost"] * qty
+                purchase_gst += p["supplier_tax"] * qty
+                sale_gst += p["sale_gst"] * qty
+                credit += p["credit"] * qty
+            land += unit * qty
+            lines.append((label, unit, qty))
+    else:
+        land += transport
+        lines.append(("Transport", transport, 1))
+
+    counts = {
+        "trip": 1, "adult": t.adults, "child": t.children, "infant": t.infants,
+        "person": t.total, "room": req.rooms,
+    }
+    for a in req.activities:
+        qty = counts[a.basis]
+        net = a.cost + a.markup
+        gst = net * a.gst / 100
+        sale_gst += gst * qty
+        supplier += a.cost * qty
+        land += (net + gst) * qty
+        lines.append((a.label, net + gst, qty))
+
+    extras = sum((x.price * x.qty for x in req.extras), zero)
+    supplier += sum((x.cost * x.qty for x in req.extras), zero)
+    lines += [(x.label, x.price, x.qty) for x in req.extras]
+
+    airfare = flights + req.airfare_fee
+    total = airfare + documents + extras + land
+    return _price_result(
+        list(dict.fromkeys(problems)), "INR", lines,
+        {"flights": airfare, "documents": documents, "extras": extras, "land": land, "tcs": zero, "total": total},
+        {
+            "supplier_cost": supplier, "purchase_gst": purchase_gst, "sale_gst": sale_gst,
+            "gst_credit": credit, "gst_payable": sale_gst - credit,
+            "margin": total - supplier - sale_gst + credit,
+        },
+    )
+
+
+def compute_international_price(req: InternationalPriceRequest) -> dict:
+    t = req.travellers
+    zero = Decimal(0)
+    problems: List[str] = []
+    if req.currency == "INR":
+        roe = Decimal(1)
+    else:
+        roe = (req.roe or zero) + req.roe_adjustment
+        if req.roe is None or roe <= 0:
+            problems.append("Enter your exchange rate.")
+    if req.dmc and (req.stays or req.services):
+        problems.append("Use either one DMC price or itemised hotels and services, not both.")
+
+    people = []
+    for who, count in (("adult", t.adults), ("child", t.children), ("infant", t.infants)):
+        if not count:
+            continue
+        fare = sum(
+            (
+                (f.group_total / t.total if f.group_total is not None else f.price_for(who)) * f.roe
+                for f in req.flights
+            ), zero,
+        )
+        documents = sum((d.price_for(who) * d.roe for d in req.documents), zero)
+        if req.dmc:
+            net = req.dmc.amount / (t.total if req.dmc.basis == "group" else 1)
+        else:
+            net = sum((s.price_for(who) * s.roe for s in [*req.stays, *req.services]), zero)
+        charges = req.charges.adult / t.total if req.charges_basis == "group" else req.charges.price_for(who)
+        charges *= 1 if req.charges_in_inr else roe
+        gst = (net * roe + charges) * req.gst / 100
+        land = net * roe + charges + gst
+        tcs = land * req.tcs / 100
+        flights = fare + req.airfare_fee / t.total
+        people.append({
+            "who": who, "count": count, "fare": fare, "flights": flights, "documents": documents,
+            "net": net, "cost": net * roe, "charges": charges, "gst": gst, "land": land, "tcs": tcs,
+            "unit": flights + documents + land + tcs,
+        })
+
+    def group(key: str) -> Decimal:
+        return sum((p[key] * p["count"] for p in people), zero)
+
+    if not group("net"):
+        problems.append("Add a priced hotel, activity or transfer.")
+    if req.flights and not group("fare"):
+        problems.append("Add a fare or remove unpriced flights.")
+
+    extras = sum((x.price * x.qty for x in req.extras), zero)
+    extras_cost = sum((x.cost * x.qty for x in req.extras), zero)
+    lines = [(p["who"].capitalize(), p["unit"], p["count"]) for p in people]
+    lines += [(x.label, x.price, x.qty) for x in req.extras]
+    return _price_result(
+        problems, "INR", lines,
+        {
+            "flights": group("flights"), "documents": group("documents"), "extras": extras,
+            "land": group("land"), "tcs": group("tcs"), "total": group("unit") + extras,
+        },
+        {
+            "supplier_cost": group("cost") + group("fare") + group("documents") + extras_cost,
+            "purchase_gst": zero, "sale_gst": group("gst"), "gst_credit": zero, "gst_payable": group("gst"),
+            "margin": group("charges") + req.airfare_fee + extras - extras_cost,
+        },
+    )
+
+
+@api_router.post("/pricing/calculate")
+async def calculate_price(
+    req: Annotated[Union[DomesticPriceRequest, InternationalPriceRequest], Field(discriminator="kind")],
+    current_user: dict = Depends(get_current_user),
+):
+    """Work out a V16 trip price. Saves nothing."""
+    if isinstance(req, DomesticPriceRequest):
+        return compute_domestic_price(req)
+    return compute_international_price(req)
 
 
 def generate_quote_pdf(quote: dict) -> bytes:
