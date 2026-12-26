@@ -620,7 +620,7 @@ function TeamTab({ isAdmin, currentUserId }) {
       {isAdmin && (
         <div className="flex items-start gap-2 text-xs px-3 py-2.5 rounded-xl" style={{ backgroundColor: 'rgba(74,163,255,0.08)', border: '1px solid rgba(74,163,255,0.2)' }}>
           <KeyRound className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" style={{ color: '#4aa3ff' }} />
-          <span style={{ color: 'var(--app-muted)' }}>New members get the PIN you set. You can reset any PIN by clicking the edit icon. Protected admins default PIN is 0000.</span>
+          <span style={{ color: 'var(--app-muted)' }}>New members get the PIN you set. You can reset any PIN by clicking the edit icon. Simple PINs such as 0000 or 1234 are not accepted.</span>
         </div>
       )}
 

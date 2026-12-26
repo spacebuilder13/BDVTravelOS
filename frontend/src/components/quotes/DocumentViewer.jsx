@@ -6,6 +6,7 @@ import { ScrollArea } from '../ui/scroll-area';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
 import { Skeleton } from '../ui/skeleton';
+import { fileLink } from '../../services/fileLinks';
 import { toast } from 'sonner';
 import { uploadsAPI } from '../../services/api';
 import {
@@ -15,7 +16,6 @@ import {
   RefreshCw, File
 } from 'lucide-react';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || '';
 
 /** Fields that can receive copied text via context menu */
 const COPY_FIELDS = [
@@ -30,7 +30,7 @@ const COPY_FIELDS = [
 
 function getFileUrl(file) {
   if (!file) return '';
-  return `${BACKEND_URL}${file.file_url}`;
+  return fileLink(file.file_url);
 }
 
 function getFileType(file) {

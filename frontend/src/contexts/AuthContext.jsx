@@ -1,5 +1,13 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { authAPI } from '../services/api';
+import { setFileToken } from '../services/fileLinks';
+
+// The server's file token lasts 60 minutes; refresh well before that.
+const FILE_TOKEN_REFRESH_MS = 25 * 60 * 1000;
+
+async function refreshFileToken() {
+  try { setFileToken((await authAPI.fileToken()).data.file_token); } catch { /* files stay closed until the next try */ }
+}
 
 const AuthContext = createContext(null);
 
@@ -25,7 +33,9 @@ export function AuthProvider({ children }) {
     }
     // Always verify the session is still valid
     authAPI.me()
-      .then(res => {
+      .then(async res => {
+        // Fetch before the first screen draws, so images have a working link.
+        if (!res.data.must_change_pin) await refreshFileToken();
         setUser(res.data);
         localStorage.setItem('bdvv_user', JSON.stringify(res.data));
       })
@@ -43,9 +53,19 @@ export function AuthProvider({ children }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const login = useCallback(async (staffId, pin) => {
-    const res = await authAPI.login(staffId, pin);
-    const { user: userData, token } = res.data;
+  // Keep the file token fresh, including after the computer wakes from sleep.
+  const canOpenFiles = !!user && !user.must_change_pin;
+  useEffect(() => {
+    if (!canOpenFiles) return undefined;
+    const timer = setInterval(refreshFileToken, FILE_TOKEN_REFRESH_MS);
+    const onVisible = () => { if (document.visibilityState === 'visible') refreshFileToken(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', onVisible); };
+  }, [canOpenFiles]);
+
+  const startSession = useCallback((data) => {
+    const { user: userData, token, file_token: newFileToken } = data;
+    setFileToken(newFileToken);
     // The server also sets an httpOnly cookie, but the frontend/backend are on
     // different domains (Vercel/Railway), so that cookie is third-party and gets
     // blocked by Safari and Chrome/Firefox private browsing. The bearer token is
@@ -56,10 +76,19 @@ export function AuthProvider({ children }) {
     return userData;
   }, []);
 
+  const login = useCallback(async (staffId, pin) => (
+    startSession((await authAPI.login(staffId, pin)).data)
+  ), [startSession]);
+
+  const changePin = useCallback(async (currentPin, newPin) => (
+    startSession((await authAPI.changePin(currentPin, newPin)).data)
+  ), [startSession]);
+
   const logout = useCallback(async () => {
     try { await authAPI.logout(); } catch (_) { /* ignore — clear client side anyway */ }
     localStorage.removeItem('bdvv_user');
     localStorage.removeItem('bdvv_token');
+    setFileToken(null);
     setUser(null);
   }, []);
 
@@ -68,7 +97,7 @@ export function AuthProvider({ children }) {
   }, [applyBrand]);
 
   return (
-    <AuthContext.Provider value={{ user, loading, brand, login, logout, switchBrand }}>
+    <AuthContext.Provider value={{ user, loading, brand, login, changePin, logout, switchBrand }}>
       {children}
     </AuthContext.Provider>
   );

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { fileLink } from '../services/fileLinks';
 import { toast } from 'sonner';
 import { visaAPI, uploadsAPI } from '../services/api';
 import { Button } from '../components/ui/button';
@@ -29,7 +30,6 @@ const DOC_STATUS_CONFIG = {
   uploaded: { label: 'Uploaded', color: 'bg-blue-100 text-blue-600', Icon: Upload },
   verified: { label: 'Verified', color: 'bg-emerald-100 text-emerald-600', Icon: CheckCircle2 },
 };
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || '';
 
 // ── New Visa Application Modal ──────────────────────────────────────────────
 function NewVisaModal({ open, onClose, onCreated }) {
@@ -160,7 +160,7 @@ function ChecklistItem({ item, applicantId, appId, onUpdated }) {
         {item.status === 'uploaded' && (
           <>
             {item.file_url && (
-              <button type="button" onClick={() => window.open(`${BACKEND_URL}${item.file_url}`, '_blank')}
+              <button type="button" onClick={() => window.open(fileLink(item.file_url), '_blank')}
                 className="w-6 h-6 flex items-center justify-center rounded hover:bg-[#f2f4f8] text-[#5b6475]" title="View">
                 <Eye className="w-3 h-3" />
               </button>
@@ -172,7 +172,7 @@ function ChecklistItem({ item, applicantId, appId, onUpdated }) {
           </>
         )}
         {item.status === 'verified' && item.file_url && (
-          <button type="button" onClick={() => window.open(`${BACKEND_URL}${item.file_url}`, '_blank')}
+          <button type="button" onClick={() => window.open(fileLink(item.file_url), '_blank')}
             className="w-6 h-6 flex items-center justify-center rounded hover:bg-[#f2f4f8] text-[#5b6475]" title="View">
             <Eye className="w-3 h-3" />
           </button>

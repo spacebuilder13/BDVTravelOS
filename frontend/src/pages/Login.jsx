@@ -130,13 +130,16 @@ function NumPad({ onPress, onBackspace, disabled }) {
 
 export default function Login() {
   const navigate = useNavigate();
-  const { login } = useAuth();
+  const { login, changePin } = useAuth();
   const [staffList, setStaffList] = useState([]);
   const [selectedStaff, setSelectedStaff] = useState(null);
   const [pin, setPin] = useState('');
   const [loading, setLoading] = useState(false);
   const [loadingStaff, setLoadingStaff] = useState(true);
   const [error, setError] = useState('');
+  // Set only while someone who signed in with a starter PIN is choosing a new one.
+  const [starterPin, setStarterPin] = useState(null);
+  const [newPin, setNewPin] = useState(null);
 
   useEffect(() => {
     authAPI.getStaff()
@@ -147,10 +150,13 @@ export default function Login() {
 
   const handleKeyPress = (digit) => {
     if (pin.length >= 4 || loading) return;
-    const newPin = pin + digit;
+    const entered = pin + digit;
     if (error && pin.length === 0) setError('');
-    setPin(newPin);
-    if (newPin.length === 4) handleLogin(newPin);
+    setPin(entered);
+    if (entered.length === 4) {
+      if (starterPin) handleNewPin(entered);
+      else handleLogin(entered);
+    }
   };
 
   const handleBackspace = () => setPin(p => p.slice(0, -1));
@@ -164,11 +170,42 @@ export default function Login() {
     setError('');
     setLoading(true);
     try {
-      await login(selectedStaff.id, pinToUse);
-      navigate('/app/dashboard');
-    } catch {
+      const user = await login(selectedStaff.id, pinToUse);
       setPin('');
-      setError('Access denied — incorrect PIN');
+      if (user.must_change_pin) setStarterPin(pinToUse);
+      else navigate('/app/dashboard');
+    } catch (e) {
+      setPin('');
+      const status = e.response?.status;
+      if (status === 429) setError(e.response.data?.detail || 'Too many wrong PINs. Try again later.');
+      else if (status === 401) setError('Access denied — incorrect PIN');
+      else setError('Could not reach the server. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // First entry picks the new PIN, second entry confirms it.
+  const handleNewPin = async (entered) => {
+    setPin('');
+    if (!newPin) {
+      if (entered === starterPin) setError('Choose a PIN different from your current one');
+      else { setError(''); setNewPin(entered); }
+      return;
+    }
+    if (entered !== newPin) {
+      setNewPin(null);
+      setError("Those PINs didn't match. Choose your new PIN again.");
+      return;
+    }
+    setLoading(true);
+    try {
+      await changePin(starterPin, entered);
+      toast.success('Your new PIN is saved');
+      navigate('/app/dashboard');
+    } catch (e) {
+      setNewPin(null);
+      setError(e.response?.data?.detail || 'Could not save your new PIN. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -462,6 +499,8 @@ export default function Login() {
                     selected={selectedStaff?.id === staff.id}
                     onClick={() => {
                       setSelectedStaff(staff);
+                      setStarterPin(null);
+                      setNewPin(null);
                       setPin('');
                       setError('');
                     }}
@@ -486,7 +525,9 @@ export default function Login() {
                       color: 'var(--app-muted)',
                     }}
                   >
-                    PIN for{' '}
+                    {!starterPin && 'PIN for '}
+                    {starterPin && !newPin && 'Your starter PIN is not safe to keep. Choose a new 4-digit PIN for '}
+                    {starterPin && newPin && 'Enter the new PIN again to confirm, '}
                     <span style={{ color: 'var(--cta)', fontWeight: 700 }}>{selectedStaff.name}</span>
                   </p>
                   <div className="mb-6">
