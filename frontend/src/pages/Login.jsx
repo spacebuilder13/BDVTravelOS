@@ -1,18 +1,9 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthContext';
-import { authAPI } from '../services/api';
-import { toast } from 'sonner';
+import React from 'react';
+import { usePinSignIn } from '../hooks/usePinSignIn';
+import { useUiVersion } from '../contexts/UiVersionContext';
+import { ROLE_LABELS } from '../constants/roles';
 import { LOGIN } from '../constants/testIds';
 import { Delete, Compass, Shield } from 'lucide-react';
-
-const ROLE_LABELS = {
-  admin:      'Administrator',
-  sales:      'Sales Agent',
-  operations: 'Operations',
-  accounts:   'Accounts',
-  tour_guide: 'Tour Guide',
-};
 
 function StaffCard({ staff, selected, onClick }) {
   return (
@@ -129,87 +120,20 @@ function NumPad({ onPress, onBackspace, disabled }) {
 }
 
 export default function Login() {
-  const navigate = useNavigate();
-  const { login, changePin } = useAuth();
-  const [staffList, setStaffList] = useState([]);
-  const [selectedStaff, setSelectedStaff] = useState(null);
-  const [pin, setPin] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [loadingStaff, setLoadingStaff] = useState(true);
-  const [error, setError] = useState('');
-  // Set only while someone who signed in with a starter PIN is choosing a new one.
-  const [starterPin, setStarterPin] = useState(null);
-  const [newPin, setNewPin] = useState(null);
-
-  useEffect(() => {
-    authAPI.getStaff()
-      .then(res => setStaffList(res.data))
-      .catch(() => toast.error('Could not load staff list'))
-      .finally(() => setLoadingStaff(false));
-  }, []);
+  const { setV16 } = useUiVersion();
+  const {
+    staffList, loadingStaff, selectedStaff, selectStaff, pin, setPin, submit, loading, error, setError, step,
+  } = usePinSignIn();
 
   const handleKeyPress = (digit) => {
     if (pin.length >= 4 || loading) return;
     const entered = pin + digit;
     if (error && pin.length === 0) setError('');
     setPin(entered);
-    if (entered.length === 4) {
-      if (starterPin) handleNewPin(entered);
-      else handleLogin(entered);
-    }
+    if (entered.length === 4) submit(entered);
   };
 
   const handleBackspace = () => setPin(p => p.slice(0, -1));
-
-  const handleLogin = async (pinToUse) => {
-    if (!selectedStaff) {
-      setError('Select an operator profile first');
-      setPin('');
-      return;
-    }
-    setError('');
-    setLoading(true);
-    try {
-      const user = await login(selectedStaff.id, pinToUse);
-      setPin('');
-      if (user.must_change_pin) setStarterPin(pinToUse);
-      else navigate('/app/dashboard');
-    } catch (e) {
-      setPin('');
-      const status = e.response?.status;
-      if (status === 429) setError(e.response.data?.detail || 'Too many wrong PINs. Try again later.');
-      else if (status === 401) setError('Access denied — incorrect PIN');
-      else setError('Could not reach the server. Please try again.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // First entry picks the new PIN, second entry confirms it.
-  const handleNewPin = async (entered) => {
-    setPin('');
-    if (!newPin) {
-      if (entered === starterPin) setError('Choose a PIN different from your current one');
-      else { setError(''); setNewPin(entered); }
-      return;
-    }
-    if (entered !== newPin) {
-      setNewPin(null);
-      setError("Those PINs didn't match. Choose your new PIN again.");
-      return;
-    }
-    setLoading(true);
-    try {
-      await changePin(starterPin, entered);
-      toast.success('Your new PIN is saved');
-      navigate('/app/dashboard');
-    } catch (e) {
-      setNewPin(null);
-      setError(e.response?.data?.detail || 'Could not save your new PIN. Please try again.');
-    } finally {
-      setLoading(false);
-    }
-  };
 
   return (
     <div
@@ -497,13 +421,7 @@ export default function Login() {
                     key={staff.id}
                     staff={staff}
                     selected={selectedStaff?.id === staff.id}
-                    onClick={() => {
-                      setSelectedStaff(staff);
-                      setStarterPin(null);
-                      setNewPin(null);
-                      setPin('');
-                      setError('');
-                    }}
+                    onClick={() => selectStaff(staff)}
                   />
                 ))}
               </div>
@@ -525,9 +443,9 @@ export default function Login() {
                       color: 'var(--app-muted)',
                     }}
                   >
-                    {!starterPin && 'PIN for '}
-                    {starterPin && !newPin && 'Your starter PIN is not safe to keep. Choose a new 4-digit PIN for '}
-                    {starterPin && newPin && 'Enter the new PIN again to confirm, '}
+                    {step === 'pin' && 'PIN for '}
+                    {step === 'choose' && 'Your starter PIN is not safe to keep. Choose a new 4-digit PIN for '}
+                    {step === 'confirm' && 'Enter the new PIN again to confirm, '}
                     <span style={{ color: 'var(--cta)', fontWeight: 700 }}>{selectedStaff.name}</span>
                   </p>
                   <div className="mb-6">
@@ -624,6 +542,10 @@ export default function Login() {
             IATA: 14347782
             <span style={{ color: 'var(--cta-20)', margin: '0 6px' }}>&#183;</span>
             BLUE DIAMOND VOYAGE &amp; VISION
+            <span style={{ color: 'var(--cta-20)', margin: '0 6px' }}>&#183;</span>
+            <button type="button" onClick={() => setV16(true)} data-testid="login-try-v16" style={{ color: 'var(--cta)', textDecoration: 'underline' }}>
+              Try V16
+            </button>
           </p>
         </div>
       </div>
