@@ -18,8 +18,8 @@ import { NAV_SECTIONS, canOpen } from './navigation';
 const DASHBOARD = '/app/dashboard';
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 
-/** The dashboard gets the full width on ordinary laptops, as in the design. */
-const menuShownByDefault = (path, width) => width > 1050 && !(path === DASHBOARD && width <= 1658);
+/** The dashboard's calendar gets the full width on ordinary laptops, as in the design. */
+const menuShownByDefault = (onCalendar, width) => width > 1050 && !(onCalendar && width <= 1658);
 
 function useWindowWidth() {
   const [width, setWidth] = useState(window.innerWidth);
@@ -81,7 +81,7 @@ export default function V16Shell() {
   const { user, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const { setV16 } = useUiVersion();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const width = useWindowWidth();
   const online = useOnline();
@@ -90,13 +90,14 @@ export default function V16Shell() {
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [unread, setUnread] = useState(0);
 
-  const onDashboard = pathname === DASHBOARD;
+  // The wide agenda leaves room for the menu; the calendar needs the full width.
+  const onCalendar = pathname === DASHBOARD && !search.includes('view=agenda');
   const overlay = width <= 1050;
-  const menuOpen = menuChoice ?? menuShownByDefault(pathname, width);
+  const menuOpen = menuChoice ?? menuShownByDefault(onCalendar, width);
 
   // Close the phone menu after each move, and let the dashboard use its own default.
   useEffect(() => { if (overlay) setMenuChoice(null); }, [pathname, overlay]);
-  useEffect(() => { setMenuChoice(null); }, [onDashboard]);
+  useEffect(() => { setMenuChoice(null); }, [onCalendar]);
 
   useEffect(() => {
     if (!overlay || !menuOpen) return undefined;

@@ -24,6 +24,7 @@ import ItineraryDesigner from './pages/ItineraryDesigner';
 import ComingSoon from './pages/ComingSoon';
 import V16Shell from './v16/V16Shell';
 import V16Login from './v16/V16Login';
+import V16Dashboard from './v16/dashboard/Dashboard';
 import Leads from './v16/leads/Leads';
 import LeadPage from './v16/leads/LeadPage';
 import ClientPage from './v16/leads/ClientPage';
@@ -65,7 +66,7 @@ function AppRoutes() {
     <Routes>
       <Route path="/login" element={user && !user.must_change_pin ? <Navigate to="/app/dashboard" replace /> : <SignIn />} />
       <Route path="/app" element={<ProtectedRoute><Shell /></ProtectedRoute>}>
-        <Route path="dashboard" element={<Dashboard />} />
+        <Route path="dashboard" element={isV16 ? <V16Dashboard /> : <Dashboard />} />
         <Route path="crm" element={<RoleRoute roles={ROLES.crm}>{isV16 ? <Leads /> : <CRM />}</RoleRoute>} />
         <Route path="crm/client/:clientId" element={<RoleRoute roles={ROLES.crm}>{isV16 ? <ClientPage key={location.pathname} /> : <ClientProfile />}</RoleRoute>} />
         <Route path="crm/lead/:leadId" element={<RoleRoute roles={ROLES.crm}>{isV16 ? <LeadPage key={location.pathname} /> : <Navigate to="/app/crm" replace />}</RoleRoute>} />
