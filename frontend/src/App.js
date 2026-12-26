@@ -8,8 +8,6 @@ import { NEW_COSTING } from './constants/features';
 import Quotations from './pages/Quotations';
 import TripPlanner from './pages/TripPlanner';
 import PlannerCanvas from './pages/PlannerCanvas';
-import AIAssistant from './pages/AIAssistant';
-import CompassHub from './pages/CompassHub';
 import V16Shell from './v16/V16Shell';
 import V16Login from './v16/V16Login';
 import V16Dashboard from './v16/dashboard/Dashboard';
@@ -73,7 +71,6 @@ function AppRoutes() {
         <Route path="transport" element={<RoleRoute roles={ROLES.transport}><V16Transport /></RoleRoute>} />
         <Route path="maps" element={<RoleRoute roles={ROLES.research}><V16Maps /></RoleRoute>} />
         <Route path="browser" element={<RoleRoute roles={ROLES.research}><Suppliers /></RoleRoute>} />
-        <Route path="ai" element={<CompassHub />} />
         <Route path="settings" element={<RoleRoute roles={ROLES.admin}><V16Settings /></RoleRoute>} />
         <Route index element={<Navigate to="dashboard" replace />} />
       </Route>

@@ -18,7 +18,7 @@ See [`AGENTS.md`](./AGENTS.md) for the working contract. [`CLAUDE.md`](./CLAUDE.
 - **Inquiry & Intake** — capture and triage new leads (`CRM` / Dashboard)
 - **Quotation & Calculator** — build and price client quotes (`Quotations`)
 - **Visa Documents** — track visa document requirements and uploads (`Visa`)
-- Plus: trip/itinerary planning, transport, maps, an in-app browser, and a Compass AI assistant
+- Plus: trip/itinerary planning, transport, maps, and an in-app browser
 
 ## Local development
 

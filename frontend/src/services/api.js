@@ -209,15 +209,6 @@ export const settingsAPI = {
   updateBrand: (data) => api.put('/settings/brand', data),
 };
 
-// Compass AI Assistant API
-export const aiAPI = {
-  listSessions: () => api.get('/ai/sessions'),
-  createSession: () => api.post('/ai/sessions'),
-  deleteSession: (sessionId) => api.delete(`/ai/sessions/${sessionId}`),
-  getMessages: (sessionId) => api.get(`/ai/sessions/${sessionId}/messages`),
-  // Streaming chat is handled via native fetch in the component (POST + SSE)
-};
-
 // Itinerary Designer API
 export const itineraryAPI = {
   list: (params) => api.get('/itineraries', { params }),

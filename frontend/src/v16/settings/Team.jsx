@@ -13,7 +13,7 @@ import PinBox, { isPin, serverSays } from './PinBox';
 
 const fetchTeam = () => staffManagementAPI.list().then(r => ({ staff: [...r.data].sort((a, b) => a.name.localeCompare(b.name)) }));
 const AREAS = [
-  ['Dashboard and Compass AI', null], ['Leads & Clients, quotes', ROLES.crm], ['Trip Planner, itineraries', ROLES.planner],
+  ['Dashboard', null], ['Leads & Clients, quotes', ROLES.crm], ['Trip Planner, itineraries', ROLES.planner],
   ['Visa & Documents', ROLES.visa], ['Transport', ROLES.transport], ['Maps, Supplier Browser', ROLES.research], ['Settings', ROLES.admin],
 ];
 const SHOWN_ROLES = ['admin', 'sales', 'operations', 'accounts'];
