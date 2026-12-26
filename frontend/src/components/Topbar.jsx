@@ -2,13 +2,14 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { TOPBAR } from '../constants/testIds';
-import { ChevronDown, LogOut, Bell, Activity } from 'lucide-react';
+import { ChevronDown, LogOut, Bell, Activity, Sparkles } from 'lucide-react';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuSeparator, DropdownMenuTrigger
 } from './ui/dropdown-menu';
 import { AlertsDrawer } from './alerts/AlertsDrawer';
 import { alertsAPI } from '../services/api';
+import { useUiVersion } from '../contexts/UiVersionContext';
 
 function LiveClock() {
   const [time, setTime] = useState(new Date());
@@ -71,6 +72,7 @@ function PulsingDot({ online, label, testId }) {
 
 export default function Topbar() {
   const { user, logout } = useAuth();
+  const { setV16 } = useUiVersion();
   const navigate = useNavigate();
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [alertsOpen, setAlertsOpen] = useState(false);
@@ -275,6 +277,14 @@ export default function Topbar() {
                   </p>
                 </div>
                 <DropdownMenuSeparator style={{ background: 'var(--cta-15)' }} />
+                <DropdownMenuItem
+                  onClick={() => setV16(true)}
+                  data-testid="try-v16"
+                  className="text-xs cursor-pointer"
+                  style={{ color: 'var(--app-fg)', fontFamily: 'Figtree, sans-serif', letterSpacing: '0.06em' }}
+                >
+                  <Sparkles className="w-3.5 h-3.5 mr-2" /> Try V16
+                </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={handleLogout}
                   data-testid={TOPBAR.logoutBtn}

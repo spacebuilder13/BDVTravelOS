@@ -3,6 +3,8 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from './components/ui/sonner';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ThemeProvider } from './contexts/ThemeContext';
+import { UiVersionProvider, useUiVersion } from './contexts/UiVersionContext';
+import { ROLES } from './constants/roles';
 import AppShell from './components/AppShell';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
@@ -20,7 +22,10 @@ import AIAssistant from './pages/AIAssistant';
 import CompassHub from './pages/CompassHub';
 import ItineraryDesigner from './pages/ItineraryDesigner';
 import ComingSoon from './pages/ComingSoon';
+import V16Shell from './v16/V16Shell';
+import V16Login from './v16/V16Login';
 import './App.css';
+import './v16/v16.css';
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -39,18 +44,8 @@ function ProtectedRoute({ children }) {
   return children;
 }
 
-// Same role lists as the sidebar. The server enforces these too
-// (WRITE_ROLE_POLICY in backend/server.py); this only stops a typed address
-// from opening a screen the sidebar hides.
-const ROLES = {
-  crm:       ['admin', 'sales', 'operations'],
-  planner:   ['admin', 'sales'],
-  visa:      ['admin', 'operations', 'sales'],
-  transport: ['admin', 'operations'],
-  research:  ['admin', 'sales', 'operations'],
-  admin:     ['admin'],
-};
-
+// This only stops a typed address from opening a screen the menu hides; the
+// server enforces the roles.
 function RoleRoute({ roles, children }) {
   const { user } = useAuth();
   if (!user || !roles.includes(user.role)) return <Navigate to="/app/dashboard" replace />;
@@ -59,10 +54,13 @@ function RoleRoute({ roles, children }) {
 
 function AppRoutes() {
   const { user } = useAuth();
+  const { isV16 } = useUiVersion();
+  const Shell = isV16 ? V16Shell : AppShell;
+  const SignIn = isV16 ? V16Login : Login;
   return (
     <Routes>
-      <Route path="/login" element={user && !user.must_change_pin ? <Navigate to="/app/dashboard" replace /> : <Login />} />
-      <Route path="/app" element={<ProtectedRoute><AppShell /></ProtectedRoute>}>
+      <Route path="/login" element={user && !user.must_change_pin ? <Navigate to="/app/dashboard" replace /> : <SignIn />} />
+      <Route path="/app" element={<ProtectedRoute><Shell /></ProtectedRoute>}>
         <Route path="dashboard" element={<Dashboard />} />
         <Route path="crm" element={<RoleRoute roles={ROLES.crm}><CRM /></RoleRoute>} />
         <Route path="crm/client/:clientId" element={<RoleRoute roles={ROLES.crm}><ClientProfile /></RoleRoute>} />
@@ -85,15 +83,23 @@ function AppRoutes() {
   );
 }
 
+// In V16, messages appear at the bottom so they never cover the top bar.
+function Messages() {
+  const { isV16 } = useUiVersion();
+  return <Toaster position={isV16 ? 'bottom-center' : 'top-right'} richColors />;
+}
+
 function App() {
   return (
     <ThemeProvider>
-      <AuthProvider>
-        <BrowserRouter>
-          <AppRoutes />
-          <Toaster position="top-right" richColors />
-        </BrowserRouter>
-      </AuthProvider>
+      <UiVersionProvider>
+        <AuthProvider>
+          <BrowserRouter>
+            <AppRoutes />
+            <Messages />
+          </BrowserRouter>
+        </AuthProvider>
+      </UiVersionProvider>
     </ThemeProvider>
   );
 }
