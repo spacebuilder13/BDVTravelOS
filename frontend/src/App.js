@@ -25,6 +25,8 @@ import ComingSoon from './pages/ComingSoon';
 import V16Shell from './v16/V16Shell';
 import V16Login from './v16/V16Login';
 import V16Dashboard from './v16/dashboard/Dashboard';
+import V16Transport from './v16/transport/Transport';
+import V16Maps from './v16/maps/Maps';
 import Leads from './v16/leads/Leads';
 import LeadPage from './v16/leads/LeadPage';
 import ClientPage from './v16/leads/ClientPage';
@@ -75,8 +77,8 @@ function AppRoutes() {
         <Route path="planner/:tripId"   element={<RoleRoute roles={ROLES.planner}><PlannerCanvas /></RoleRoute>} />
         <Route path="itinerary" element={<RoleRoute roles={ROLES.planner}><ItineraryDesigner /></RoleRoute>} />
         <Route path="visa" element={<RoleRoute roles={ROLES.visa}><Visa /></RoleRoute>} />
-        <Route path="transport" element={<RoleRoute roles={ROLES.transport}><Transport /></RoleRoute>} />
-        <Route path="maps" element={<RoleRoute roles={ROLES.research}><Maps /></RoleRoute>} />
+        <Route path="transport" element={<RoleRoute roles={ROLES.transport}>{isV16 ? <V16Transport /> : <Transport />}</RoleRoute>} />
+        <Route path="maps" element={<RoleRoute roles={ROLES.research}>{isV16 ? <V16Maps /> : <Maps />}</RoleRoute>} />
         <Route path="browser" element={<RoleRoute roles={ROLES.research}><Browser /></RoleRoute>} />
         <Route path="training" element={<ComingSoon module="Training" />} />
         <Route path="ai" element={<CompassHub />} />

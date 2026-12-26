@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Map, Plus, Search, Loader2, Copy, Calendar, Users,
   ChevronRight, Filter, Route
@@ -257,7 +257,9 @@ export default function TripPlanner() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [activeStatus, setActiveStatus] = useState('all');
-  const [newTripOpen, setNewTripOpen] = useState(false);
+  // The V16 Maps page links here to start a new trip.
+  const { state: request } = useLocation();
+  const [newTripOpen, setNewTripOpen] = useState(Boolean(request?.newTrip));
 
   const load = useCallback(async () => {
     setLoading(true);

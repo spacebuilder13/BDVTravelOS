@@ -316,6 +316,39 @@ html.v16 .v16-day[aria-pressed=true] .icons svg.v16-ink { color: #fff; }
 .v16-link { font-size: 14px; color: var(--v-m); text-decoration: underline; text-underline-offset: 3px; }
 
 /* ── Smaller screens ── */
+/* Transport and maps */
+.v16-find { max-width: 320px; margin-bottom: 18px; }
+.v16-rowlink { font-weight: 600; text-align: left; }
+.v16-rowlink:hover { color: var(--v-b); }
+.v16-table :is(td.service, td.ref) { white-space: normal; overflow-wrap: anywhere; }
+.v16-service { display: flex; align-items: center; gap: 10px; }
+.v16-service > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.v16-service svg { display: inline; }
+.v16-more { margin-top: 18px; }
+.v16-more summary { margin-bottom: 14px; cursor: pointer; font-weight: 650; color: var(--v-b); }
+.v16-btn.v16-danger { border-color: var(--v-r); color: var(--v-r); }
+.v16-maps { display: grid; grid-template-columns: minmax(0, 367fr) minmax(0, 760fr); align-items: start; gap: 20px; }
+.v16-routes { max-height: 640px; margin-top: 14px; overflow-y: auto; }
+.v16-routes .v16-item { padding: 12px 8px 12px 0; border: 0; }
+.v16-routes .v16-item[aria-pressed=true] { background: var(--v-t); }
+.v16-route { overflow-x: auto; border-radius: 14px; background: var(--v-t); }
+.v16-route svg { display: block; width: 100%; }
+.v16-route .waves { fill: none; stroke: var(--v-b); opacity: .12; }
+.v16-route polyline { fill: none; stroke: var(--v-b); stroke-width: 3; }
+.v16-route circle { fill: var(--v-b); stroke: var(--v-p); stroke-width: 3; }
+.v16-route text { fill: var(--v-ink); font-size: 16px; font-weight: 600; }
+.v16-route-note { margin: 16px 0 8px; }
+.v16-route-note small { font-size: 15px; color: var(--v-m); }
+.v16-route-note svg { display: inline; }
+.v16-stops { margin: 0; padding: 0; list-style: none; }
+.v16-stops li { display: flex; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--v-line); }
+.v16-stops li:last-child { border-bottom: 0; }
+.v16-stops b { font-weight: 650; overflow-wrap: anywhere; }
+.v16-stops span { flex: none; margin-left: auto; font-size: 15px; color: var(--v-m); }
+.v16-map { width: 100%; height: 360px; margin: 18px 0; border: 1px solid var(--v-line); border-radius: 14px; }
+.v16-recent { margin-top: 18px; }
+@media (max-width: 1050px) { .v16-maps { grid-template-columns: minmax(0, 1fr); } .v16-routes { max-height: 420px; } }
+
 @media (max-height: 940px) {
   .v16-aside .v16-emblem { width: 90px; height: 90px; }
   .v16-brand { padding-bottom: 9px; }
@@ -359,7 +392,7 @@ html.v16 .v16-day[aria-pressed=true] .icons svg.v16-ink { color: #fff; }
   .v16-tabs .v16-btn { padding: 8px 10px; font-size: 15px; }
   .v16-table, .v16-table tbody { display: block; }
   .v16-table thead, .v16-table .go { display: none; }
-  .v16-table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; padding: 14px 0; border-top: 1px solid var(--v-line); }
+  .v16-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding: 14px 0; border-top: 1px solid var(--v-line); }
   .v16-table td { display: block; padding: 0; border: 0; }
   .v16-table .who { grid-column: 1 / -1; }
   .v16-table td[data-label]::before { content: attr(data-label); display: block; font-size: 13px; font-weight: 500; color: var(--v-m); }
