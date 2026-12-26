@@ -104,7 +104,8 @@ export const crmAPI = {
 // Dashboard API
 export const dashboardAPI = {
   stats: () => api.get('/dashboard/stats'),
-  alerts: () => api.get('/dashboard/alerts')
+  alerts: () => api.get('/dashboard/alerts'),
+  agenda: (start, end) => api.get('/dashboard/agenda', { params: { start, end } })
 };
 
 // Sites API

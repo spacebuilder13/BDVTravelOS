@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as Dialog from '@radix-ui/react-dialog';
-import { FileText, Plus, UserRound, X } from 'lucide-react';
+import { FileText, MessageCircle, Plus, UserRound, X } from 'lucide-react';
 import { ROLES } from '../constants/roles';
 import { useAuth } from '../contexts/AuthContext';
 import { clientsAPI, quotesAPI } from '../services/api';
+import WhatsAppPicker from './leads/WhatsAppPicker';
 import { NAV_SECTIONS, canOpen } from './navigation';
 
 const MAX_RECORDS = 8;
@@ -18,12 +19,13 @@ const ENQUIRY = {
 const QUOTE = {
   key: 'new-quote', label: 'New quote', icon: Plus, path: '/app/quotations', state: { newQuote: true }, roles: ROLES.crm,
 };
-const FOLLOWED_BY = { dashboard: ENQUIRY, planner: QUOTE };
+const WHATSAPP = { key: 'whatsapp', label: 'WhatsApp a client', icon: MessageCircle, dialog: 'whatsapp', roles: ROLES.crm };
+const FOLLOWED_BY = { dashboard: [ENQUIRY, WHATSAPP], planner: [QUOTE] };
 
 const pagesFor = (role) => NAV_SECTIONS
   .flatMap(s => s.items)
-  .flatMap(i => [{ ...i, key: i.id }, FOLLOWED_BY[i.id]])
-  .filter(p => p && canOpen(p.roles, role));
+  .flatMap(i => [{ ...i, key: i.id }, ...(FOLLOWED_BY[i.id] || [])])
+  .filter(p => canOpen(p.roles, role));
 
 async function findRecords(text) {
   const q = literal(text);
@@ -46,6 +48,7 @@ export default function JumpTo({ open, onOpenChange }) {
   const [text, setText] = useState('');
   const [records, setRecords] = useState(NO_RECORDS);
   const [active, setActive] = useState(0);
+  const [messaging, setMessaging] = useState(false);
   const query = text.trim();
   const canSearch = canOpen(ROLES.crm, user?.role);
 
@@ -71,6 +74,7 @@ export default function JumpTo({ open, onOpenChange }) {
 
   const go = (item) => {
     onOpenChange(false);
+    if (item.dialog) { setMessaging(true); return; }
     navigate(item.path, item.state ? { state: item.state } : undefined);
   };
 
@@ -84,6 +88,7 @@ export default function JumpTo({ open, onOpenChange }) {
     listRef.current?.children[next]?.scrollIntoView({ block: 'nearest' });
   };
 
+  if (messaging) return <WhatsAppPicker onClose={() => setMessaging(false)} />;
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>

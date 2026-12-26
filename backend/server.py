@@ -10,7 +10,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from pydantic import BaseModel, ConfigDict, Field
 from typing import Annotated, Any, Dict, List, Literal, Optional, Union
 import uuid
-from datetime import datetime, timezone, timedelta
+from datetime import date, datetime, timezone, timedelta
 import re
 import httpx
 from jose import JWTError, jwt
@@ -1141,6 +1141,161 @@ async def get_dashboard_alerts(current_user: dict = Depends(get_current_user)):
         "overdue_payments": [], "wa_unread": wa_unread, "insurance_renewals": [],
         "followups_due_today": [serialize_doc(f) for f in followups_due],
         "followups_overdue": [serialize_doc(f) for f in followups_overdue]
+    }
+
+
+# ── Agenda: every dated record, by day in India ─────────────────────────────
+
+AGENCY_TZ = timezone(timedelta(hours=5, minutes=30))  # India has no daylight saving
+AGENDA_MAX_DAYS = 62
+CLOSED_STAGES = ["Lost", "Converted"]
+AGENDA_LEAD_FIELDS = {
+    "_id": 0, "id": 1, "client_name": 1, "destination": 1, "travel_date": 1, "return_date": 1,
+    "followup_at": 1, "pipeline_stage": 1, "assigned_to": 1, "assigned_to_name": 1, "assigned_to_staff_id": 1,
+}
+
+
+def _india_time(value) -> Optional[datetime]:
+    """A stored timestamp in India time. Text without a timezone is UTC, as the server writes it."""
+    try:
+        moment = value if isinstance(value, datetime) else datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(AGENCY_TZ)
+
+
+def _clock(value) -> Optional[str]:
+    """HH:MM from a typed time, or None when it can't be read."""
+    match = re.match(r"^\s*(\d{1,2}):(\d{2})", str(value or ""))
+    if not match or int(match[1]) > 23 or int(match[2]) > 59:
+        return None
+    return f"{int(match[1]):02d}:{match[2]}"
+
+
+@api_router.get("/dashboard/agenda")
+async def get_dashboard_agenda(start: date, end: date, current_user: dict = Depends(get_current_user)):
+    """
+    What is happening on each day from start to end. Each stored record gives
+    one item per date it holds, so day counts always match the items listed.
+    """
+    if not 0 <= (end - start).days <= AGENDA_MAX_DAYS:
+        raise HTTPException(status_code=400, detail=f"Choose a range of up to {AGENDA_MAX_DAYS} days")
+    first, last = start.isoformat(), end.isoformat()
+    now = datetime.now(AGENCY_TZ)
+    today, tomorrow = now.date().isoformat(), (now.date() + timedelta(days=1)).isoformat()
+    on_days = {"$gte": first, "$lt": (end + timedelta(days=1)).isoformat()}
+    # Timestamps are stored in UTC, so look a day either side and then sort by India's day.
+    around = {"$gte": (start - timedelta(days=1)).isoformat(), "$lt": (end + timedelta(days=2)).isoformat()}
+    may_see_clients = current_user.get("role") in ROLE_CRM
+
+    async def nothing():
+        return []
+
+    leads, flights, visas, clients, quotes, alerts, late_leads, late_alerts = await _asyncio.gather(
+        db.enquiries.find({"$or": [
+            {"followup_at": around, "pipeline_stage": {"$nin": CLOSED_STAGES}},
+            {"travel_date": on_days, "pipeline_stage": "Converted"},
+            {"return_date": on_days, "pipeline_stage": "Converted"},
+        ]}, AGENDA_LEAD_FIELDS).to_list(None),
+        db.transport_bookings.find({"dep_date": on_days, "status": {"$ne": "Cancelled"}}, {"_id": 0}).to_list(None),
+        db.visa_applications.find({
+            "$or": [{"appointment_date": on_days}, {"submission_date": on_days}], "status": {"$ne": "Cancelled"},
+        }, {"_id": 0, "applicants": 0}).to_list(None),
+        db.clients.find({"passport_expiry": on_days}, {"_id": 0, "id": 1, "full_name": 1, "passport_expiry": 1}).to_list(None)
+        if may_see_clients else nothing(),
+        db.quotes.find({"validity_date": on_days, "status": {"$in": ["Draft", "Sent"]}}, {
+            "_id": 0, "id": 1, "quote_no": 1, "client_name": 1, "destination": 1, "enquiry_id": 1, "validity_date": 1,
+        }).to_list(None) if may_see_clients else nothing(),
+        db.alerts.find({"$or": [{"due_at": around}, {"snoozed_until": around}]}, {"_id": 0}).to_list(None),
+        db.enquiries.find({
+            "followup_at": {"$gt": "", "$lt": tomorrow}, "pipeline_stage": {"$nin": CLOSED_STAGES},
+        }, {"_id": 0, "followup_at": 1}).to_list(None),
+        db.alerts.find({"due_at": {"$gt": "", "$lt": tomorrow}, "dismissed": False},
+                       {"_id": 0, "due_at": 1, "snoozed_until": 1}).to_list(None),
+    )
+
+    linked = {x.get("enquiry_id") for x in [*flights, *visas, *quotes]}
+    linked |= {a.get("linked_entity_id") for a in alerts if a.get("linked_entity_type") == "enquiry"}
+    known = {lead["id"]: lead for lead in leads}
+    missing = [i for i in linked if i and i not in known]
+    if missing:
+        for lead in await db.enquiries.find({"id": {"$in": missing}}, AGENDA_LEAD_FIELDS).to_list(None):
+            known[lead["id"]] = lead
+
+    items = []
+
+    def add(kind, record_id, service, title, day, link, *, time=None, client=None, lead=None, detail=None,
+            urgent=False, done=False, owner=None):
+        if not first <= day <= last:
+            return
+        lead = lead or {}
+        advisor = owner or lead.get("assigned_to_name") or lead.get("assigned_to")
+        staff_id = None if owner else lead.get("assigned_to_staff_id")
+        items.append({
+            "id": f"{kind}:{record_id}", "service": service, "title": title, "date": day, "time": time,
+            "client": client or lead.get("client_name"), "detail": detail or lead.get("destination"),
+            "advisor": advisor,
+            "mine": staff_id == current_user["id"] if staff_id else bool(advisor) and advisor == current_user["name"],
+            "urgent": urgent and not done, "done": done, "link": link,
+        })
+
+    for lead in leads:
+        link = {"type": "enquiry", "id": lead["id"]}
+        if lead.get("pipeline_stage") == "Converted":
+            add("trip-start", lead["id"], "Tour", "Trip starts", str(lead.get("travel_date") or "")[:10], link, lead=lead)
+            add("trip-end", lead["id"], "Tour", "Trip ends", str(lead.get("return_date") or "")[:10], link, lead=lead)
+        elif due := _india_time(lead.get("followup_at") or ""):
+            add("follow-up", lead["id"], "Enquiry", "Follow up", due.date().isoformat(), link,
+                time=due.strftime("%H:%M"), lead=lead, urgent=due < now)
+
+    for b in flights:
+        kind = str(b.get("transport_type") or "").lower()
+        route = " → ".join(x for x in (b.get("from_location"), b.get("to_location")) if x)
+        add("transport", b["id"], "Flight" if kind == "flight" else "Transport",
+            {"flight": "Flight departure", "taxi": "Pickup"}.get(kind, f"{kind.capitalize() or 'Transport'} departure"),
+            str(b["dep_date"])[:10], {"type": "transport", "id": b["id"]}, time=_clock(b.get("dep_time")),
+            client=b.get("client_name"), lead=known.get(b.get("enquiry_id")), detail=route)
+
+    for v in visas:
+        link, lead = {"type": "visa", "id": v["id"]}, known.get(v.get("enquiry_id"))
+        appointment = str(v.get("appointment_date") or "")[:10]
+        add("visa-appointment", v["id"], "Visa", "Visa appointment", appointment, link, client=v.get("client_name"),
+            lead=lead, detail=v.get("country"),
+            urgent=appointment in (today, tomorrow) and v.get("status") == "In Progress")
+        add("visa-submission", v["id"], "Visa", "Visa submission", str(v.get("submission_date") or "")[:10], link,
+            client=v.get("client_name"), lead=lead, detail=v.get("country"))
+
+    for c in clients:
+        add("passport", c["id"], "Passport", "Passport expires", str(c["passport_expiry"])[:10],
+            {"type": "client", "id": c["id"]}, client=c.get("full_name"))
+
+    for q in quotes:
+        add("quote", q["id"], "Enquiry", "Quote validity ends", str(q["validity_date"])[:10],
+            {"type": "quote", "id": q["id"]}, client=q.get("client_name"), lead=known.get(q.get("enquiry_id")),
+            detail=" · ".join(x for x in (q.get("quote_no"), q.get("destination")) if x))
+
+    def alert_due(alert):
+        times = [t for t in (_india_time(alert.get(k) or "") for k in ("due_at", "snoozed_until")) if t]
+        return max(times) if times else None
+
+    for a in alerts:
+        if due := alert_due(a):
+            lead = known.get(a.get("linked_entity_id"))
+            add("task", a["id"], "Task", a.get("message") or "Task", due.date().isoformat(),
+                {"type": a["linked_entity_type"], "id": a["linked_entity_id"]}
+                if a.get("linked_entity_type") and a.get("linked_entity_id") else None,
+                time=due.strftime("%H:%M"), client=a.get("linked_entity_name"), lead=lead,
+                urgent=due < now, done=bool(a.get("dismissed")), owner=a.get("created_by"))
+
+    late_days = [t.date().isoformat() for t in [
+        *(_india_time(x["followup_at"]) for x in late_leads), *(alert_due(a) for a in late_alerts),
+    ] if t and t.date() < now.date()]
+    items.sort(key=lambda i: (i["date"], i["time"] or "", i["title"], i["id"]))
+    return {
+        "today": today, "items": items,
+        "earlier_overdue": {"count": len(late_days), "latest_day": max(late_days, default=None)},
     }
 
 
