@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { BookOpen, Plus } from 'lucide-react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { itineraryAPI } from '../../services/api';
 import Modal from '../Modal';
+import { useLeaveGuard } from '../useLeaveGuard';
 import { PageHead, PageState, Panel, Tag } from '../leads/parts';
 import { useRecord } from '../leads/useRecord';
 import Builder from './Builder';
@@ -49,31 +50,10 @@ export default function Itineraries() {
   const { state } = useLocation();
   const { data, status, update, reload } = useRecord(fetchList);
   const [dirty, setDirty] = useState(false);
-  const [next, setNext] = useState(null); // where to go once unsaved changes are given up
   const [creating, setCreating] = useState(false);
   const id = params.get('id') || state?.openItineraryId || '';
   const go = (to) => navigate(to ? `/app/itinerary?id=${to}` : '/app/itinerary');
-  const leave = (action) => { if (dirty) setNext(() => action); else action(); };
-
-  useEffect(() => {
-    if (!dirty) return undefined;
-    const warn = (e) => { e.preventDefault(); e.returnValue = ''; };
-    // The menu and page links would otherwise leave at once and drop the changes.
-    const hold = (e) => {
-      const link = e.target.closest?.('a[href^="/"]');
-      if (!link || link.target || e.ctrlKey || e.metaKey || e.shiftKey) return;
-      e.preventDefault();
-      e.stopPropagation();
-      setNext(() => () => navigate(link.getAttribute('href')));
-    };
-    window.addEventListener('beforeunload', warn);
-    document.addEventListener('click', hold, true);
-    return () => {
-      window.removeEventListener('beforeunload', warn);
-      document.removeEventListener('click', hold, true);
-    };
-  }, [dirty, navigate]);
-
+  const { next, stay, leave } = useLeaveGuard(dirty);
   const list = data?.list || [];
   const add = <button type="button" className="v16-btn primary" onClick={() => setCreating(true)}><Plus size={18} />New itinerary</button>;
   const library = data
@@ -94,11 +74,11 @@ export default function Itineraries() {
       )}
       {creating && <DetailsForm onClose={() => setCreating(false)} onDone={made => { setCreating(false); update({ list: [made, ...list] }); go(made.id); }} />}
       {next && (
-        <Modal title="Leave without saving?" onClose={() => setNext(null)}>
+        <Modal title="Leave without saving?" onClose={stay}>
           <p>Your changes to this itinerary haven’t been saved.</p>
           <div className="v16-row">
-            <button type="button" className="v16-btn" onClick={() => setNext(null)}>Stay here</button>
-            <button type="button" className="v16-btn v16-danger" onClick={() => { setNext(null); next(); }}>Leave without saving</button>
+            <button type="button" className="v16-btn" onClick={stay}>Stay here</button>
+            <button type="button" className="v16-btn v16-danger" onClick={() => { stay(); next(); }}>Leave without saving</button>
           </div>
         </Modal>
       )}
