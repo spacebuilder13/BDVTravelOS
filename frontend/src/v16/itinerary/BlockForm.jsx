@@ -38,9 +38,10 @@ function FillFromLink({ kind, onFilled }) {
   );
 }
 
-export default function BlockForm({ block, onClose, onDone, onDelete }) {
+export default function BlockForm({ block, days, day, onClose, onDone, onDelete }) {
   const [id] = useState(() => block?.id || newId());
   const [form, setForm] = useState({ block_type: block?.block_type || '', status: block?.status || 'suggested', time: block?.time || '', data: block?.data || {} });
+  const [to, setTo] = useState(day);
   const [filled, setFilled] = useState([]);
   const [asking, setAsking] = useState(false);
   const put = (values) => setForm(f => ({ ...f, ...values }));
@@ -60,7 +61,7 @@ export default function BlockForm({ block, onClose, onDone, onDelete }) {
       </Modal>
     );
   }
-  const submit = (e) => { e.preventDefault(); onDone({ ...block, id, ...form, order: block?.order ?? 0 }); };
+  const submit = (e) => { e.preventDefault(); onDone({ ...block, id, ...form, order: block?.order ?? 0 }, to); };
   return (
     <Modal title={`${block ? 'Edit' : 'Add'} ${kindOf(form.block_type).name.toLowerCase()}`} onClose={onClose} data-testid="v16-block-form">
       <form onSubmit={submit} noValidate>
@@ -69,6 +70,7 @@ export default function BlockForm({ block, onClose, onDone, onDelete }) {
           <Field label="Type"><select className="v16-input" value={form.block_type} onChange={e => choose(e.target.value)}>{KINDS.map(k => <option key={k.key} value={k.key}>{k.name}</option>)}</select></Field>
           <Field label="Status"><select className="v16-input" value={form.status} onChange={e => put({ status: e.target.value })}>{Object.entries(BLOCK_STATUS).map(([key, [name]]) => <option key={key} value={key}>{name}</option>)}</select></Field>
           <Field label="Time (local)"><input className="v16-input" placeholder="09:30" value={form.time} onChange={e => put({ time: e.target.value })} /></Field>
+          <Field label="Day"><select className="v16-input" value={to} onChange={e => setTo(Number(e.target.value))}>{days.map((d, i) => <option key={i} value={i}>{[`Day ${i + 1}`, d.day_label || d.date].filter(Boolean).join(' · ')}</option>)}</select></Field>
           {(FIELDS[form.block_type] || []).map(({ n, l, t, ph, span, options = [] }) => {
             const props = { className: `v16-input${filled.includes(n) ? ' filled' : ''}`, value: form.data[n] || '', onChange: e => setValue(n, e.target.value) };
             return (

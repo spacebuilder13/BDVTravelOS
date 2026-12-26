@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Download, Pencil, Plus, Save, Sparkles, Trash2 } from 'lucide-react';
+import { ArrowLeft, Download, FileCheck2, Pencil, Plus, Save, Sparkles, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { itineraryAPI } from '../../services/api';
 import Modal from '../Modal';
@@ -8,14 +8,18 @@ import BlockForm from './BlockForm';
 import BuildForm from './BuildForm';
 import Day from './Day';
 import DetailsForm from './DetailsForm';
+import QuoteForm from './QuoteForm';
 import { STATUS, applyBuilt, dates, emptyDay, toSave, travellers } from './blocks';
+import { daysFrom, tripFrom } from './fromQuote';
+
+const inOrder = (blocks) => [...blocks].sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
 
 /** One itinerary being edited. Changes stay in the page until Save. */
 export default function Builder({ start, library, onBack, onDirty, onSaved, onDeleted }) {
   const [trip, setTrip] = useState(() => ({ ...start, days: (start.days || []).map(d => ({ ...d, blocks: d.blocks || [] })) }));
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState('');
-  const [dialog, setDialog] = useState(null); // 'details', 'build', 'delete' or { day, block }
+  const [dialog, setDialog] = useState(null); // 'details', 'quote', 'build', 'delete' or { day, block }
   const close = () => setDialog(null);
   useEffect(() => { onDirty(dirty); return () => onDirty(false); }, [dirty, onDirty]);
 
@@ -23,10 +27,18 @@ export default function Builder({ start, library, onBack, onDirty, onSaved, onDe
   const setDays = (edit) => change(t => ({ ...t, days: edit(t.days).map((d, i) => ({ ...d, day_number: i + 1 })) }));
   const setDay = (at, values) => setDays(days => days.map((d, i) => (i === at ? { ...d, ...values(d) } : d)));
   const setBlocks = (at, edit) => setDay(at, d => ({ blocks: edit(d.blocks).map((b, i) => ({ ...b, order: i })) }));
-  const saveBlock = (block) => {
+  const saveBlock = (block, to) => {
     const { day, block: old } = dialog;
+    if (to !== day) {
+      setDays(days => days.map((d, i) => {
+        const others = d.blocks.filter(b => b.id !== block.id);
+        return { ...d, blocks: (i === to ? inOrder([...others, block]) : others).map((b, order) => ({ ...b, order })) };
+      }));
+      close();
+      return;
+    }
     // A block goes to its time of day, as before. Blocks without a time come last.
-    setBlocks(day, blocks => (old ? blocks.map(b => (b.id === old.id ? block : b)) : [...blocks, block]).sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99')));
+    setBlocks(day, blocks => inOrder(old ? blocks.map(b => (b.id === old.id ? block : b)) : [...blocks, block]));
     close();
   };
   const move = (day, id, by) => setBlocks(day, blocks => {
@@ -36,6 +48,15 @@ export default function Builder({ start, library, onBack, onDirty, onSaved, onDe
     [next[at], next[at + by]] = [next[at + by], next[at]];
     return next;
   });
+
+  const fill = (quote) => {
+    const { days, undated } = daysFrom(quote, trip.days);
+    // The quote fills only the trip details that are still empty.
+    const details = Object.fromEntries(Object.entries(tripFrom(quote)).filter(([key]) => !trip[key]));
+    change(t => ({ ...t, ...details, days }));
+    close();
+    toast.success(undated ? `Filled from the quote. ${undated} item${undated === 1 ? ' has' : 's have'} no date in the costing, so check the last day.` : 'Filled from the quote. Check it, then save.');
+  };
 
   const save = async () => {
     setBusy('save');
@@ -77,6 +98,7 @@ export default function Builder({ start, library, onBack, onDirty, onSaved, onDe
   return (
     <>
       <PageHead title={trip.title} hint={[trip.client_name, trip.destination, dates(trip), travellers(trip), trip.meal_preference].filter(Boolean).join(' · ')}>
+        <button type="button" className="v16-btn" onClick={() => setDialog('quote')}><FileCheck2 size={18} />Fill from quote</button>
         <button type="button" className="v16-btn" onClick={() => setDialog('build')}><Sparkles size={18} />Build with AI</button>
         <button type="button" className="v16-btn" disabled={!!busy} onClick={download}><Download size={18} />{busy === 'pdf' ? 'Making PDF…' : 'Itinerary PDF'}</button>
         <button type="button" className="v16-btn primary" disabled={!dirty || !!busy} onClick={save}><Save size={18} />{busy === 'save' ? 'Saving…' : dirty ? 'Save' : 'Saved'}</button>
@@ -99,8 +121,9 @@ export default function Builder({ start, library, onBack, onDirty, onSaved, onDe
           <div><button type="button" className="v16-btn" onClick={() => setDays(days => [...days, emptyDay(days.length + 1)])}><Plus size={18} />Add day</button></div>
         </div>
       </div>
-      {dialog?.day !== undefined && <BlockForm block={dialog.block} onClose={close} onDone={saveBlock} onDelete={() => { setBlocks(dialog.day, blocks => blocks.filter(b => b.id !== dialog.block.id)); close(); }} />}
+      {dialog?.day !== undefined && <BlockForm block={dialog.block} days={trip.days} day={dialog.day} onClose={close} onDone={saveBlock} onDelete={() => { setBlocks(dialog.day, blocks => blocks.filter(b => b.id !== dialog.block.id)); close(); }} />}
       {dialog === 'details' && <DetailsForm itinerary={trip} onClose={close} onDone={values => { change(t => ({ ...t, ...values })); close(); }} />}
+      {dialog === 'quote' && <QuoteForm itinerary={trip} onClose={close} onChoose={fill} />}
       {dialog === 'build' && <BuildForm itinerary={trip} onClose={close} onBuilt={built => { change(t => applyBuilt(t, built)); close(); toast.success('Itinerary built. Check it, then save.'); }} />}
       {dialog === 'delete' && (
         <Modal title="Delete this itinerary?" onClose={close}>

@@ -3,8 +3,23 @@ import { clientsAPI, itineraryAPI } from '../../services/api';
 import Modal from '../Modal';
 import { Field } from '../leads/parts';
 import { emptyDay } from './blocks';
+import { daysFrom, tripFrom } from './fromQuote';
+import { quoteName, useConfirmed } from './useConfirmed';
 
 const EMPTY = { title: '', client_id: '', client_name: '', enquiry_id: '', destination: '', start_date: '', end_date: '', pax_adults: 2, pax_children: 0, meal_preference: '' };
+
+/** Starting from a confirmed quote fills the form and brings the quote's services with it. */
+function StartFrom({ value, onChoose }) {
+  const { quotes, failed } = useConfirmed();
+  return (
+    <Field label="Start from a confirmed quote" wide>
+      <select className="v16-input" value={value?.id || ''} onChange={e => onChoose(quotes.find(q => q.id === e.target.value) || null)}>
+        <option value="">{!quotes ? 'Loading…' : failed ? 'Could not load the quotes' : quotes.length ? 'No, start empty' : 'No confirmed quotes yet'}</option>
+        {quotes?.map(q => <option key={q.id} value={q.id}>{quoteName(q)}</option>)}
+      </select>
+    </Field>
+  );
+}
 
 /** Creates an itinerary, or changes the trip details of the open one (kept until that one is saved). */
 export default function DetailsForm({ itinerary, onClose, onDone }) {
@@ -12,11 +27,17 @@ export default function DetailsForm({ itinerary, onClose, onDone }) {
     const from = itinerary || {};
     return Object.fromEntries(Object.entries(EMPTY).map(([k, v]) => [k, from[k] ?? v]));
   });
+  const [quote, setQuote] = useState(null);
   const [clients, setClients] = useState([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const put = (values) => setForm(f => ({ ...f, ...values }));
   useEffect(() => { clientsAPI.list().then(r => setClients(r.data || [])).catch(() => {}); }, []);
+
+  const choose = (q) => {
+    setQuote(q);
+    if (q) put({ ...tripFrom(q), title: [q.client_name, q.destination].filter(Boolean).join(' · ') || q.quote_no || '' });
+  };
 
   const submit = async (e) => {
     e.preventDefault();
@@ -27,7 +48,7 @@ export default function DetailsForm({ itinerary, onClose, onDone }) {
     setError('');
     setSaving(true);
     try {
-      onDone((await itineraryAPI.create({ ...values, status: 'draft', days: [emptyDay(1)] })).data);
+      onDone((await itineraryAPI.create({ ...values, status: 'draft', days: quote ? daysFrom(quote).days : [emptyDay(1)] })).data);
     } catch {
       setError('Could not create the itinerary. Your entries are still here, please try again.');
       setSaving(false);
@@ -39,6 +60,7 @@ export default function DetailsForm({ itinerary, onClose, onDone }) {
     <Modal title={itinerary ? 'Trip details' : 'New itinerary'} onClose={onClose} data-testid="v16-itinerary-form">
       <form onSubmit={submit} noValidate>
         <div className="v16-fields two">
+          {!itinerary && <StartFrom value={quote} onChoose={choose} />}
           <Field label="Title" wide><input className="v16-input" value={form.title} onChange={e => put({ title: e.target.value })} /></Field>
           <Field label="Client">
             <select className="v16-input" value={form.client_id} onChange={e => put({ client_id: e.target.value, client_name: clients.find(c => c.id === e.target.value)?.full_name || '' })}>
@@ -54,6 +76,7 @@ export default function DetailsForm({ itinerary, onClose, onDone }) {
           {input('pax_children', 'Children', { type: 'number', min: 0 })}
           {input('meal_preference', 'Meal preference')}
         </div>
+        {quote && <p className="v16-hint">Everything in the costing comes along, without prices.</p>}
         {error && <p className="v16-error" role="alert">{error}</p>}
         <div className="v16-row v16-submit-row">
           <button type="button" className="v16-btn" onClick={onClose}>Cancel</button>
