@@ -442,7 +442,6 @@ html.v16 .v16-day[aria-pressed=true] .icons svg.v16-ink { color: #fff; }
 .v16-fill { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 4px 10px; margin-bottom: 16px; }
 .v16-fill p { grid-column: 1 / -1; margin: 0; }
 .v16-input.filled { border-color: var(--v-b); background: var(--v-bg); }
-.v16-file { display: inline-flex; align-items: center; min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 1050px) {
   .v16-itinerary { grid-template-columns: minmax(0, 1fr); }
   .v16-itinerary.open > :first-child { display: none; }

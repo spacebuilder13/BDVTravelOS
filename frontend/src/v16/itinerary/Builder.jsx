@@ -1,15 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Download, FileCheck2, Pencil, Plus, Save, Sparkles, Trash2 } from 'lucide-react';
+import { ArrowLeft, Download, FileCheck2, Pencil, Plus, Save, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { itineraryAPI } from '../../services/api';
 import Modal from '../Modal';
 import { PageHead } from '../leads/parts';
 import BlockForm from './BlockForm';
-import BuildForm from './BuildForm';
 import Day from './Day';
 import DetailsForm from './DetailsForm';
 import QuoteForm from './QuoteForm';
-import { STATUS, applyBuilt, confirmedOnly, dates, emptyDay, toSave, travellers } from './blocks';
+import { STATUS, confirmedOnly, dates, emptyDay, toSave, travellers } from './blocks';
 import { daysFrom, tripFrom } from './fromQuote';
 
 const inOrder = (blocks) => [...blocks].sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
@@ -19,7 +18,7 @@ export default function Builder({ start, library, onBack, onDirty, onSaved, onDe
   const [trip, setTrip] = useState(() => ({ ...start, days: (start.days || []).map(d => ({ ...d, blocks: d.blocks || [] })) }));
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState('');
-  const [dialog, setDialog] = useState(null); // 'details', 'quote', 'build', 'delete' or { day, block }
+  const [dialog, setDialog] = useState(null); // 'details', 'quote', 'delete' or { day, block }
   const close = () => setDialog(null);
   useEffect(() => { onDirty(dirty); return () => onDirty(false); }, [dirty, onDirty]);
 
@@ -101,7 +100,6 @@ export default function Builder({ start, library, onBack, onDirty, onSaved, onDe
     <>
       <PageHead title={trip.title} hint={[trip.client_name, trip.destination, dates(trip), travellers(trip), trip.meal_preference].filter(Boolean).join(' · ')}>
         <button type="button" className="v16-btn" onClick={() => setDialog('quote')}><FileCheck2 size={18} />Fill from quote</button>
-        <button type="button" className="v16-btn" onClick={() => setDialog('build')}><Sparkles size={18} />Build with AI</button>
         <button type="button" className="v16-btn" disabled={!!busy} onClick={download}><Download size={18} />{busy === 'pdf' ? 'Making PDF…' : 'Itinerary PDF'}</button>
         <button type="button" className="v16-btn primary" disabled={!dirty || !!busy} onClick={save}><Save size={18} />{busy === 'save' ? 'Saving…' : dirty ? 'Save' : 'Saved'}</button>
       </PageHead>
@@ -126,7 +124,6 @@ export default function Builder({ start, library, onBack, onDirty, onSaved, onDe
       {dialog?.day !== undefined && <BlockForm block={dialog.block} days={trip.days} day={dialog.day} onClose={close} onDone={saveBlock} onDelete={() => { setBlocks(dialog.day, blocks => blocks.filter(b => b.id !== dialog.block.id)); close(); }} />}
       {dialog === 'details' && <DetailsForm itinerary={trip} onClose={close} onDone={values => { change(t => ({ ...t, ...values })); close(); }} />}
       {dialog === 'quote' && <QuoteForm itinerary={trip} onClose={close} onChoose={fill} />}
-      {dialog === 'build' && <BuildForm itinerary={trip} onClose={close} onBuilt={built => { change(t => applyBuilt(t, built)); close(); toast.success('Itinerary built. Check it, then save.'); }} />}
       {dialog === 'delete' && (
         <Modal title="Delete this itinerary?" onClose={close}>
           <p>{trip.title} and all its days will be deleted for everyone. This can’t be undone.</p>

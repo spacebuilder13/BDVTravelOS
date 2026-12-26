@@ -37,17 +37,3 @@ export const toSave = (i) => ({
   start_date: i.start_date, end_date: i.end_date, pax_adults: i.pax_adults || 2, pax_children: i.pax_children || 0,
   meal_preference: i.meal_preference, status: i.status || 'draft', days: i.days || [],
 });
-
-/** Puts what Compass AI built into the open itinerary. Anything it left empty keeps its value. */
-export function applyBuilt(itinerary, built) {
-  const next = { ...itinerary };
-  for (const key of ['title', 'client_name', 'destination', 'start_date', 'end_date', 'pax_adults', 'meal_preference']) if (built[key]) next[key] = built[key];
-  if (built.pax_children != null) next.pax_children = built.pax_children;
-  if (built.days?.length) {
-    next.days = built.days.map((d, i) => ({
-      day_number: d.day_number ?? i + 1, date: d.date ?? '', day_label: d.day_label ?? `Day ${i + 1}`,
-      blocks: (d.blocks || []).map(b => ({ ...b, id: b.id || newId() })),
-    }));
-  }
-  return next;
-}
