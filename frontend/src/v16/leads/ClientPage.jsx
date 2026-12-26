@@ -95,7 +95,7 @@ export default function ClientPage() {
             <Item key={l.id} icon={BriefcaseBusiness} title={l.destination} hint={shortDate(l.travel_date)} to={`/app/crm/lead/${l.id}`}><StageTag stage={l.pipeline_stage} /></Item>
           ))}
           {quotes.map(q => <Item key={q.id} icon={FileText} tone="gold" title={q.destination || 'Quote'} hint={`${q.quote_no} · ${q.status || 'Draft'}`} to="/app/quotations" state={{ openQuoteId: q.id }} />)}
-          {itineraries.map(i => <Item key={i.id} icon={BookOpen} tone="green" title={i.title || 'Itinerary'} hint="Itinerary" to={canOpen(ROLES.planner, user?.role) ? '/app/itinerary' : undefined} />)}
+          {itineraries.map(i => <Item key={i.id} icon={BookOpen} tone="green" title={i.title || 'Itinerary'} hint="Itinerary" to={canOpen(ROLES.planner, user?.role) ? `/app/itinerary?id=${i.id}` : undefined} />)}
           {!leads.length && !quotes.length && !itineraries.length && <p className="v16-hint">No trips or quotes yet.</p>}
         </Panel>
 

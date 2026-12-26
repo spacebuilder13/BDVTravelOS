@@ -417,6 +417,38 @@ html.v16 .v16-day[aria-pressed=true] .icons svg.v16-ink { color: #fff; }
 @media (max-width: 1050px) { .v16-suppliers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .v16-suppliers { grid-template-columns: minmax(0, 1fr); } .v16-roles { font-size: 15px; } .v16-roles :is(th, td) { padding-inline: 3px; } .v16-roles thead th { font-size: 13px; } }
 
+/* Itineraries */
+.v16-itinerary { display: grid; grid-template-columns: minmax(300px, 1fr) 2fr; align-items: start; gap: 20px; }
+.v16-itinerary > * { min-width: 0; }
+.v16-to-library { display: none; }
+.v16-trip-tools { flex-wrap: wrap; }
+.v16-trip-tools .v16-input { width: auto; }
+.v16-trip-day h2 { overflow-wrap: anywhere; }
+.v16-blocks { margin: 8px 0 0; padding: 0; list-style: none; }
+.v16-blocks li { border-bottom: 1px solid var(--v-line); }
+.v16-blocks li:last-child { border-bottom: 0; }
+.v16-blocks .v16-item { border-bottom: 0; }
+.v16-block-tools { display: flex; flex: none; }
+.v16-block-tools .v16-btn { padding: 8px; }
+.v16-block-more { margin: -6px 0 14px 50px; }
+.v16-block-more summary { width: fit-content; cursor: pointer; font-size: 15px; font-weight: 650; color: var(--v-b); }
+.v16-block-more[open] summary { margin-bottom: 12px; }
+.v16-block-more p { margin: 12px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+.v16-block-more p.v16-row { flex-wrap: wrap; }
+.v16-block-more img, .v16-photo img { display: block; max-width: 100%; max-height: 220px; margin: 12px 0; border-radius: 10px; }
+.v16-photo { margin-top: 16px; }
+.v16-kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.v16-kinds .v16-btn { justify-content: flex-start; padding: 10px; text-align: left; white-space: normal; }
+.v16-fill { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 4px 10px; margin-bottom: 16px; }
+.v16-fill p { grid-column: 1 / -1; margin: 0; }
+.v16-input.filled { border-color: var(--v-b); background: var(--v-bg); }
+@media (max-width: 1050px) {
+  .v16-itinerary { grid-template-columns: minmax(0, 1fr); }
+  .v16-itinerary.open > :first-child { display: none; }
+  .v16-to-library { display: inline-flex; }
+}
+@media (max-width: 600px) { .v16-blocks .v16-item { flex-wrap: wrap; } .v16-blocks .v16-item-text { flex: 1 1 60%; } .v16-block-tools { margin-left: auto; } .v16-block-more { margin-left: 0; } .v16-kinds { grid-template-columns: minmax(0, 1fr); } }
+
 @media (max-width: 1050px) { .v16-maps { grid-template-columns: minmax(0, 1fr); } .v16-routes { max-height: 420px; } }
 
 @media (max-height: 940px) {

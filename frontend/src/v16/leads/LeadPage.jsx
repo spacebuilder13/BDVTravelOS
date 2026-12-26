@@ -114,7 +114,7 @@ export default function LeadPage() {
         <div className="v16-stack">
           <Panel title="Linked records" action={quote && <button type="button" className="v16-btn" onClick={() => setDialog('quote')}><Plus size={16} />New quote</button>}>
             {quotes.map(q => <Item key={q.id} icon={FileText} title={q.destination || 'Quote'} hint={`${q.quote_no} · ${q.status || 'Draft'}`} to="/app/quotations" state={{ openQuoteId: q.id }} />)}
-            {itineraries.map(i => <Item key={i.id} icon={BookOpen} tone="gold" title={i.title || 'Itinerary'} hint="Itinerary" to={mayPlan ? '/app/itinerary' : undefined} />)}
+            {itineraries.map(i => <Item key={i.id} icon={BookOpen} tone="gold" title={i.title || 'Itinerary'} hint="Itinerary" to={mayPlan ? `/app/itinerary?id=${i.id}` : undefined} />)}
             {visas.map(v => <Item key={v.id} icon={FileCheck} tone="violet" title={`Visa · ${v.country}`} hint={[v.visa_type, v.status].filter(Boolean).join(' · ')} to={`/app/visa/${v.id}`} />)}
             {!quotes.length && !itineraries.length && !visas.length && <p className="v16-hint">Nothing is linked to this enquiry yet.</p>}
           </Panel>
