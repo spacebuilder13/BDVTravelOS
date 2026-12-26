@@ -57,8 +57,8 @@ export default function CurrencyConverterWidget() {
         signal: AbortSignal.timeout(8000),
       });
       const data = await res.json();
-      if (data.result === 'success' && data.conversion_rates) {
-        setRates(data.conversion_rates);
+      if (data.result === 'success' && data.rates) {
+        setRates(data.rates);
         setUpdatedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
       } else {
         throw new Error('bad response');
