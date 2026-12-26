@@ -11,19 +11,19 @@ import { listTrips, createTrip, cloneTrip, updateTrip } from '../services/tripAP
 
 // ── Status config ─────────────────────────────────────────────────────────────
 const STATUS_CONFIG = {
-  draft:               { label: 'Draft',       bg: 'rgba(143,179,199,0.10)', text: '#8FB3C7', border: 'rgba(143,179,199,0.22)' },
-  quoted:              { label: 'Quoted',      bg: 'rgba(255,179,0,0.12)',   text: '#FFB300', border: 'rgba(255,179,0,0.30)'   },
-  sent:                { label: 'Sent',        bg: 'rgba(79,195,247,0.12)',  text: '#4FC3F7', border: 'rgba(79,195,247,0.28)'  },
-  approved:            { label: 'Approved',    bg: 'rgba(47,158,111,0.14)', text: '#2F9E6F', border: 'rgba(47,158,111,0.30)'  },
-  booked:              { label: 'Booked',      bg: 'rgba(0,214,194,0.12)',  text: '#00D6C2', border: 'rgba(0,214,194,0.28)'   },
-  itinerary_generated: { label: 'Itinerary',  bg: 'rgba(0,229,255,0.10)',  text: '#00E5FF', border: 'rgba(0,229,255,0.25)'   },
-  cancelled:           { label: 'Cancelled',   bg: 'rgba(192,57,43,0.12)',  text: '#C0392B', border: 'rgba(192,57,43,0.28)'   },
+  draft:               { label: 'Draft',       bg: 'rgba(143,179,199,0.10)', text: 'var(--v-m)', border: 'rgba(143,179,199,0.22)' },
+  quoted:              { label: 'Quoted',      bg: 'rgba(255,179,0,0.12)',   text: 'var(--v-y)', border: 'rgba(255,179,0,0.30)'   },
+  sent:                { label: 'Sent',        bg: 'rgba(79,195,247,0.12)',  text: 'var(--v-b)', border: 'rgba(79,195,247,0.28)'  },
+  approved:            { label: 'Approved',    bg: 'rgba(47,158,111,0.14)', text: 'var(--v-g)', border: 'rgba(47,158,111,0.30)'  },
+  booked:              { label: 'Booked',      bg: 'rgba(0,214,194,0.12)',  text: 'var(--v-g)', border: 'rgba(0,214,194,0.28)'   },
+  itinerary_generated: { label: 'Itinerary',  bg: 'rgba(0,229,255,0.10)',  text: 'var(--v-b)', border: 'rgba(0,229,255,0.25)'   },
+  cancelled:           { label: 'Cancelled',   bg: 'rgba(192,57,43,0.12)',  text: 'var(--v-r)', border: 'rgba(192,57,43,0.28)'   },
   // Legacy
-  Enquiry:   { label: 'Enquiry',   bg: 'rgba(143,179,199,0.10)', text: '#8FB3C7', border: 'rgba(143,179,199,0.22)' },
-  Quoted:    { label: 'Quoted',    bg: 'rgba(255,179,0,0.12)',   text: '#FFB300', border: 'rgba(255,179,0,0.30)'   },
-  Confirmed: { label: 'Confirmed', bg: 'rgba(47,158,111,0.14)',  text: '#2F9E6F', border: 'rgba(47,158,111,0.30)'  },
-  Sent:      { label: 'Sent',      bg: 'rgba(79,195,247,0.12)',  text: '#4FC3F7', border: 'rgba(79,195,247,0.28)'  },
-  Lost:      { label: 'Lost',      bg: 'rgba(192,57,43,0.12)',   text: '#C0392B', border: 'rgba(192,57,43,0.28)'   },
+  Enquiry:   { label: 'Enquiry',   bg: 'rgba(143,179,199,0.10)', text: 'var(--v-m)', border: 'rgba(143,179,199,0.22)' },
+  Quoted:    { label: 'Quoted',    bg: 'rgba(255,179,0,0.12)',   text: 'var(--v-y)', border: 'rgba(255,179,0,0.30)'   },
+  Confirmed: { label: 'Confirmed', bg: 'rgba(47,158,111,0.14)',  text: 'var(--v-g)', border: 'rgba(47,158,111,0.30)'  },
+  Sent:      { label: 'Sent',      bg: 'rgba(79,195,247,0.12)',  text: 'var(--v-b)', border: 'rgba(79,195,247,0.28)'  },
+  Lost:      { label: 'Lost',      bg: 'rgba(192,57,43,0.12)',   text: 'var(--v-r)', border: 'rgba(192,57,43,0.28)'   },
 };
 
 const STATUS_FILTERS = [
@@ -86,7 +86,7 @@ function TripCard({ trip, onClone, onOpen }) {
       {/* Status bar */}
       <div
         className="h-0.5 rounded-t-xl"
-        style={{ background: `linear-gradient(90deg, ${STATUS_CONFIG[trip.status]?.text || '#8FB3C7'}, transparent)` }}
+        style={{ background: `linear-gradient(90deg, ${STATUS_CONFIG[trip.status]?.text || 'var(--v-m)'}, transparent)` }}
       />
 
       <div className="p-4">
@@ -127,22 +127,22 @@ function TripCard({ trip, onClone, onOpen }) {
 
         <div className="flex items-center gap-3 flex-wrap">
           {(trip.start_date || trip.end_date) && (
-            <span className="flex items-center gap-1 text-[10px]" style={{ color: 'rgba(143,179,199,0.60)' }}>
+            <span className="flex items-center gap-1 text-[10px]" style={{ color: 'var(--v-m)' }}>
               <Calendar className="w-2.5 h-2.5" />
               {fmt(trip.start_date)}{trip.end_date ? ` → ${fmt(trip.end_date)}` : ''}
             </span>
           )}
           {trip.total_nights > 0 && (
-            <span className="text-[10px]" style={{ color: 'rgba(143,179,199,0.60)' }}>{trip.total_nights}N</span>
+            <span className="text-[10px]" style={{ color: 'var(--v-m)' }}>{trip.total_nights}N</span>
           )}
           {trip.adults > 0 && (
-            <span className="flex items-center gap-1 text-[10px]" style={{ color: 'rgba(143,179,199,0.60)' }}>
+            <span className="flex items-center gap-1 text-[10px]" style={{ color: 'var(--v-m)' }}>
               <Users className="w-2.5 h-2.5" />
               {trip.adults}A{(trip.children || []).length > 0 ? `+${trip.children.length}C` : ''}
             </span>
           )}
           {trip.quote_no && (
-            <span className="text-[10px] font-mono" style={{ color: 'rgba(0,229,255,0.50)' }}>#{trip.quote_no}</span>
+            <span className="text-[10px] font-mono" style={{ color: 'var(--v-b)' }}>#{trip.quote_no}</span>
           )}
         </div>
       </div>

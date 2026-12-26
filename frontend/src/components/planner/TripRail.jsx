@@ -287,7 +287,7 @@ export function TripRail({ tripId, components, onComponentsChange, onEditCompone
         >
           <Route className="w-10 h-10 opacity-15" style={{ color: 'var(--cta)' }} />
           <p className="text-sm" style={{ color: 'var(--app-muted)' }}>No components yet.</p>
-          <p className="text-xs" style={{ color: 'var(--app-muted)', opacity: 0.6 }}>Add flights, stays, activities to build your trip rail.</p>
+          <p className="text-xs" style={{ color: 'var(--app-muted)' }}>Add flights, stays, activities to build your trip rail.</p>
         </div>
       </div>
     );

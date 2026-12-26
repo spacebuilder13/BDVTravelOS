@@ -192,7 +192,7 @@ function EmptyOverlay({ hasComponents }) {
         <p style={{ fontSize: 13, fontWeight: 700, color: '#c5d8e8', marginBottom: 4 }}>
           {hasComponents ? 'No Locations Set' : 'Route Map'}
         </p>
-        <p style={{ fontSize: 11, color: '#607080', lineHeight: 1.55 }}>
+        <p style={{ fontSize: 13, color: '#c5d8e8', lineHeight: 1.55 }}>
           {hasComponents
             ? 'Add a location to your components — the route will appear here automatically.'
             : 'Add components to this trip and set their locations. The itinerary route will appear here.'}

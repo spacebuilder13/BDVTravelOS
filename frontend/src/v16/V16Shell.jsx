@@ -1,11 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Bell, Lock, LogOut, Moon, PanelLeft, Search, Settings, Sun, Undo2 } from 'lucide-react';
+import { Bell, Lock, LogOut, Moon, PanelLeft, Search, Settings, Sun } from 'lucide-react';
 import { SIDEBAR, TOPBAR } from '../constants/testIds';
 import { ROLES, ROLE_LABELS } from '../constants/roles';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
-import { useUiVersion } from '../contexts/UiVersionContext';
 import { alertsAPI } from '../services/api';
 import { AlertsDrawer } from '../components/alerts/AlertsDrawer';
 import {
@@ -80,7 +79,6 @@ function Menu({ user, onSignOut }) {
 export default function V16Shell() {
   const { user, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
-  const { setV16 } = useUiVersion();
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const width = useWindowWidth();
@@ -173,9 +171,6 @@ export default function V16Shell() {
                   {canOpen(ROLES.admin, user.role) && (
                     <DropdownMenuItem onClick={() => navigate('/app/settings')}><Settings size={16} />Settings</DropdownMenuItem>
                   )}
-                  <DropdownMenuItem data-testid="v16-switch-back" onClick={() => setV16(false)}>
-                    <Undo2 size={16} />Back to the current version
-                  </DropdownMenuItem>
                   <DropdownMenuItem onClick={signOut}><LogOut size={16} />Sign out</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>

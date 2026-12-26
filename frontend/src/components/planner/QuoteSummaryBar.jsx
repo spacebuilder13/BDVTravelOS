@@ -35,7 +35,7 @@ export function QuoteSummaryBar({ components, trip, onOpenQuote }) {
     <div
       className="flex-shrink-0 flex items-center gap-4 px-4 h-12"
       style={{
-        background: 'rgba(5,10,20,0.92)',
+        background: 'var(--surface)',
         borderTop: '1px solid var(--stroke-soft)',
         backdropFilter: 'blur(12px)',
       }}
@@ -67,10 +67,10 @@ export function QuoteSummaryBar({ components, trip, onOpenQuote }) {
 
       {/* Margin */}
       <div className="flex items-center gap-1.5">
-        <TrendingUp className="w-3 h-3" style={{ color: totals.margin > 0 ? '#2F9E6F' : '#8FB3C7' }} />
+        <TrendingUp className="w-3 h-3" style={{ color: totals.margin > 0 ? 'var(--v-g)' : 'var(--app-muted)' }} />
         <span
           className="text-xs font-bold font-mono"
-          style={{ color: totals.margin > 0 ? '#2F9E6F' : '#8FB3C7' }}
+          style={{ color: totals.margin > 0 ? 'var(--v-g)' : 'var(--app-muted)' }}
         >
           {totals.margin}%
         </span>

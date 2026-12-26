@@ -234,13 +234,13 @@ function WelcomeScreen({ onSuggestion }) {
       <p className="text-sm mb-1" style={{ color: 'var(--app-muted)' }}>
         Your AI Travel Planning Assistant — Blue Diamond Voyage & Vision
       </p>
-      <p className="text-xs mb-5 max-w-lg" style={{ color: 'var(--app-muted)', opacity: 0.7 }}>
+      <p className="text-xs mb-5 max-w-lg" style={{ color: 'var(--app-muted)' }}>
         Tell me which service you need, or tap a quick-start below. I'll run a dedicated question flow, browse live sources, and build a verified result for your review.
       </p>
 
       {/* Service picker grid */}
       <div className="w-full max-w-2xl mb-5">
-        <p className="text-[9px] uppercase tracking-[0.25em] font-semibold mb-2.5 text-left" style={{ color: 'var(--app-muted)', opacity: 0.55 }}>
+        <p className="text-[9px] uppercase tracking-[0.25em] font-semibold mb-2.5 text-left" style={{ color: 'var(--app-muted)' }}>
           Start a service enquiry
         </p>
         <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
@@ -273,7 +273,7 @@ function WelcomeScreen({ onSuggestion }) {
 
       {/* Agent / internal suggestions */}
       <div className="w-full max-w-2xl">
-        <p className="text-[9px] uppercase tracking-[0.25em] font-semibold mb-2 text-left" style={{ color: 'var(--app-muted)', opacity: 0.55 }}>
+        <p className="text-[9px] uppercase tracking-[0.25em] font-semibold mb-2 text-left" style={{ color: 'var(--app-muted)' }}>
           Internal tools
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -561,14 +561,14 @@ export default function AIAssistant() {
           {/* Session list */}
           <ScrollArea className="flex-1 px-2 py-2">
             {sessions.length === 0 ? (
-              <p className="text-[10px] text-center py-6" style={{ color: 'var(--app-muted)', opacity: 0.5 }}>
+              <p className="text-[10px] text-center py-6" style={{ color: 'var(--app-muted)' }}>
                 No conversations yet
               </p>
             ) : (
               <div className="space-y-3">
                 {grouped.today.length > 0 && (
                   <div>
-                    <p className="text-[9px] uppercase tracking-widest font-semibold px-2 mb-1" style={{ color: 'var(--app-muted)', opacity: 0.5 }}>Today</p>
+                    <p className="text-[9px] uppercase tracking-widest font-semibold px-2 mb-1" style={{ color: 'var(--app-muted)' }}>Today</p>
                     <div className="space-y-0.5">
                       {grouped.today.map(s => (
                         <SessionItem
@@ -583,7 +583,7 @@ export default function AIAssistant() {
                 )}
                 {grouped.yesterday.length > 0 && (
                   <div>
-                    <p className="text-[9px] uppercase tracking-widest font-semibold px-2 mb-1" style={{ color: 'var(--app-muted)', opacity: 0.5 }}>Yesterday</p>
+                    <p className="text-[9px] uppercase tracking-widest font-semibold px-2 mb-1" style={{ color: 'var(--app-muted)' }}>Yesterday</p>
                     <div className="space-y-0.5">
                       {grouped.yesterday.map(s => (
                         <SessionItem
@@ -598,7 +598,7 @@ export default function AIAssistant() {
                 )}
                 {grouped.older.length > 0 && (
                   <div>
-                    <p className="text-[9px] uppercase tracking-widest font-semibold px-2 mb-1" style={{ color: 'var(--app-muted)', opacity: 0.5 }}>Older</p>
+                    <p className="text-[9px] uppercase tracking-widest font-semibold px-2 mb-1" style={{ color: 'var(--app-muted)' }}>Older</p>
                     <div className="space-y-0.5">
                       {grouped.older.map(s => (
                         <SessionItem
@@ -618,7 +618,7 @@ export default function AIAssistant() {
           {/* Footer info */}
           <div
             className="px-3 py-2.5 flex-shrink-0 text-[9px]"
-            style={{ borderTop: '1px solid var(--stroke)', color: 'var(--app-muted)', opacity: 0.5 }}
+            style={{ borderTop: '1px solid var(--stroke)', color: 'var(--app-muted)' }}
           >
             Compass · Claude Sonnet 4 · BDV TravelOS · 11 Services
           </div>
@@ -656,7 +656,7 @@ export default function AIAssistant() {
                 <p className="text-sm font-bold" style={{ color: 'var(--app-fg)', fontFamily: 'Montserrat, sans-serif' }}>Compass</p>
                 <span
                   className="text-[9px] px-1.5 py-0.5 rounded-full font-medium"
-                  style={{ backgroundColor: 'rgba(39,174,96,0.15)', color: '#27ae60', border: '1px solid rgba(39,174,96,0.25)' }}
+                  style={{ backgroundColor: 'rgba(39,174,96,0.15)', color: 'var(--v-g)', border: '1px solid rgba(39,174,96,0.25)' }}
                 >
                   ● Online
                 </span>
@@ -766,7 +766,7 @@ export default function AIAssistant() {
                 }
               </button>
             </div>
-            <p className="text-[9px] text-center mt-2" style={{ color: 'var(--app-muted)', opacity: 0.4 }}>
+            <p className="text-[9px] text-center mt-2" style={{ color: 'var(--app-muted)' }}>
               Press Enter to send · Shift+Enter for new line · Compass drafts for your review — never sends directly
             </p>
           </div>

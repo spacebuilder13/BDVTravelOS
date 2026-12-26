@@ -1168,7 +1168,7 @@ export function QuoteBuilderModal({ open, onClose, editQuote, onSaved, initFromL
               <div className="h-full flex flex-col items-center justify-center p-6 text-center">
                 <FolderOpen className="w-8 h-8 mb-3 text-[#5b6475]/20" />
                 <p className="text-xs font-semibold text-[#5b6475]">No client linked</p>
-                <p className="text-[10px] text-[#5b6475]/60 mt-1">
+                <p className="text-[10px] text-[var(--app-muted)] mt-1">
                   Link an enquiry with a client profile to view documents here
                 </p>
               </div>
