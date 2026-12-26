@@ -1,13 +1,13 @@
 import React, { useState, useRef, useCallback } from 'react';
 import { uploadsAPI } from '../../services/api';
+import { fileLink } from '../../services/fileLinks';
 import { toast } from 'sonner';
 import { Upload, X, Image, FileText, Maximize2 } from 'lucide-react';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 
 function getFileUrl(file) {
   if (file._local) return file._localUrl;
-  return `${BACKEND_URL}${file.file_url}`;
+  return fileLink(file.file_url);
 }
 
 function isImage(file) {
