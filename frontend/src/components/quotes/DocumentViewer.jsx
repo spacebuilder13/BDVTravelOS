@@ -514,7 +514,7 @@ function EmptyState({ enquiryId, onUploadStart }) {
       <div className="h-full flex flex-col items-center justify-center p-8 text-center">
         <ImageIcon className="w-10 h-10 text-[#5b6475]/20 mb-3" />
         <p className="text-xs font-semibold text-[#5b6475]">No enquiry linked</p>
-        <p className="text-[10px] text-[#5b6475]/60 mt-1">Link an enquiry to view uploaded documents</p>
+        <p className="text-[10px] text-[var(--app-muted)] mt-1">Link an enquiry to view uploaded documents</p>
       </div>
     );
   }
@@ -523,7 +523,7 @@ function EmptyState({ enquiryId, onUploadStart }) {
     <div className="h-full flex flex-col items-center justify-center p-8 text-center">
       <FileText className="w-10 h-10 text-[#5b6475]/20 mb-3" />
       <p className="text-xs font-semibold text-[#5b6475]">No documents uploaded</p>
-      <p className="text-[10px] text-[#5b6475]/60 mt-1.5 mb-4">
+      <p className="text-[10px] text-[var(--app-muted)] mt-1.5 mb-4">
         Upload PDF, images, Word, or Excel files for this enquiry
       </p>
       <button

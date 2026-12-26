@@ -3,25 +3,16 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-route
 import { Toaster } from './components/ui/sonner';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ThemeProvider } from './contexts/ThemeContext';
-import { UiVersionProvider, useUiVersion } from './contexts/UiVersionContext';
 import { ROLES } from './constants/roles';
-import AppShell from './components/AppShell';
-import Login from './pages/Login';
-import Dashboard from './pages/Dashboard';
-import CRM from './pages/CRM';
-import ClientProfile from './pages/ClientProfile';
 import Quotations from './pages/Quotations';
 import TripPlanner from './pages/TripPlanner';
 import PlannerCanvas from './pages/PlannerCanvas';
 import Visa from './pages/Visa';
-import Maps from './pages/Maps';
-import Transport from './pages/Transport';
 import Browser from './pages/Browser';
 import Settings from './pages/Settings';
 import AIAssistant from './pages/AIAssistant';
 import CompassHub from './pages/CompassHub';
 import ItineraryDesigner from './pages/ItineraryDesigner';
-import ComingSoon from './pages/ComingSoon';
 import V16Shell from './v16/V16Shell';
 import V16Login from './v16/V16Login';
 import V16Dashboard from './v16/dashboard/Dashboard';
@@ -60,27 +51,23 @@ function RoleRoute({ roles, children }) {
 
 function AppRoutes() {
   const { user } = useAuth();
-  const { isV16 } = useUiVersion();
   const location = useLocation();
-  const Shell = isV16 ? V16Shell : AppShell;
-  const SignIn = isV16 ? V16Login : Login;
   return (
     <Routes>
-      <Route path="/login" element={user && !user.must_change_pin ? <Navigate to="/app/dashboard" replace /> : <SignIn />} />
-      <Route path="/app" element={<ProtectedRoute><Shell /></ProtectedRoute>}>
-        <Route path="dashboard" element={isV16 ? <V16Dashboard /> : <Dashboard />} />
-        <Route path="crm" element={<RoleRoute roles={ROLES.crm}>{isV16 ? <Leads /> : <CRM />}</RoleRoute>} />
-        <Route path="crm/client/:clientId" element={<RoleRoute roles={ROLES.crm}>{isV16 ? <ClientPage key={location.pathname} /> : <ClientProfile />}</RoleRoute>} />
-        <Route path="crm/lead/:leadId" element={<RoleRoute roles={ROLES.crm}>{isV16 ? <LeadPage key={location.pathname} /> : <Navigate to="/app/crm" replace />}</RoleRoute>} />
+      <Route path="/login" element={user && !user.must_change_pin ? <Navigate to="/app/dashboard" replace /> : <V16Login />} />
+      <Route path="/app" element={<ProtectedRoute><V16Shell /></ProtectedRoute>}>
+        <Route path="dashboard" element={<V16Dashboard />} />
+        <Route path="crm" element={<RoleRoute roles={ROLES.crm}><Leads /></RoleRoute>} />
+        <Route path="crm/client/:clientId" element={<RoleRoute roles={ROLES.crm}><ClientPage key={location.pathname} /></RoleRoute>} />
+        <Route path="crm/lead/:leadId" element={<RoleRoute roles={ROLES.crm}><LeadPage key={location.pathname} /></RoleRoute>} />
         <Route path="quotations"        element={<RoleRoute roles={ROLES.crm}><Quotations /></RoleRoute>} />
         <Route path="planner"           element={<RoleRoute roles={ROLES.planner}><TripPlanner /></RoleRoute>} />
         <Route path="planner/:tripId"   element={<RoleRoute roles={ROLES.planner}><PlannerCanvas /></RoleRoute>} />
         <Route path="itinerary" element={<RoleRoute roles={ROLES.planner}><ItineraryDesigner /></RoleRoute>} />
         <Route path="visa" element={<RoleRoute roles={ROLES.visa}><Visa /></RoleRoute>} />
-        <Route path="transport" element={<RoleRoute roles={ROLES.transport}>{isV16 ? <V16Transport /> : <Transport />}</RoleRoute>} />
-        <Route path="maps" element={<RoleRoute roles={ROLES.research}>{isV16 ? <V16Maps /> : <Maps />}</RoleRoute>} />
+        <Route path="transport" element={<RoleRoute roles={ROLES.transport}><V16Transport /></RoleRoute>} />
+        <Route path="maps" element={<RoleRoute roles={ROLES.research}><V16Maps /></RoleRoute>} />
         <Route path="browser" element={<RoleRoute roles={ROLES.research}><Browser /></RoleRoute>} />
-        <Route path="training" element={<ComingSoon module="Training" />} />
         <Route path="ai" element={<CompassHub />} />
         <Route path="settings" element={<RoleRoute roles={ROLES.admin}><Settings /></RoleRoute>} />
         <Route index element={<Navigate to="dashboard" replace />} />
@@ -91,23 +78,16 @@ function AppRoutes() {
   );
 }
 
-// In V16, messages appear at the bottom so they never cover the top bar.
-function Messages() {
-  const { isV16 } = useUiVersion();
-  return <Toaster position={isV16 ? 'bottom-center' : 'top-right'} richColors />;
-}
-
 function App() {
   return (
     <ThemeProvider>
-      <UiVersionProvider>
-        <AuthProvider>
-          <BrowserRouter>
-            <AppRoutes />
-            <Messages />
-          </BrowserRouter>
-        </AuthProvider>
-      </UiVersionProvider>
+      <AuthProvider>
+        <BrowserRouter>
+          <AppRoutes />
+          {/* At the bottom, so messages never cover the top bar. */}
+          <Toaster position="bottom-center" richColors />
+        </BrowserRouter>
+      </AuthProvider>
     </ThemeProvider>
   );
 }
