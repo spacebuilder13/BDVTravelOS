@@ -13,5 +13,7 @@ export function useRecord(fetcher) {
   }, [fetcher]);
   useEffect(() => load(), [load]);
   const update = (changes) => setState(s => ({ ...s, data: { ...s.data, ...changes } }));
-  return { ...state, update, reload: load };
+  /** Reads the record again without clearing the page, so the reader keeps their place. */
+  const refresh = () => fetcher().then(data => setState({ data, status: 'ready' })).catch(() => { load(); });
+  return { ...state, update, reload: load, refresh };
 }
