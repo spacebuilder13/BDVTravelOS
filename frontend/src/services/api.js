@@ -28,7 +28,9 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    // A wrong current PIN while changing it is a typing mistake, not an ended session.
+    const wrongPin = error.config?.url === '/auth/change-pin' && error.response?.data?.detail === 'Incorrect PIN';
+    if (error.response?.status === 401 && !wrongPin) {
       // Guard: never redirect when already on the login page (would cause an infinite loop
       // because GET /api/auth/me on first load returns 401 for unauthenticated users)
       if (!window.location.pathname.includes('/login')) {
