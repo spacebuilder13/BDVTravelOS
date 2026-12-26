@@ -9,7 +9,7 @@ import BuildForm from './BuildForm';
 import Day from './Day';
 import DetailsForm from './DetailsForm';
 import QuoteForm from './QuoteForm';
-import { STATUS, applyBuilt, dates, emptyDay, toSave, travellers } from './blocks';
+import { STATUS, applyBuilt, confirmedOnly, dates, emptyDay, toSave, travellers } from './blocks';
 import { daysFrom, tripFrom } from './fromQuote';
 
 const inOrder = (blocks) => [...blocks].sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
@@ -72,11 +72,13 @@ export default function Builder({ start, library, onBack, onDirty, onSaved, onDe
     setBusy('');
   };
   const download = async () => {
+    const { trip: final, kept, left } = confirmedOnly(trip);
+    if (!kept) { toast.error('Nothing is marked Booked or Included yet, so there is nothing to put in the PDF.'); return; }
     setBusy('pdf');
     try {
       const { downloadItineraryPdf } = await import('./pdf');
-      const pages = await downloadItineraryPdf(trip);
-      toast.success(`PDF ready, ${pages} page${pages === 1 ? '' : 's'}`);
+      const pages = await downloadItineraryPdf(final);
+      toast.success(`PDF ready, ${pages} pages.${left ? ` ${left} suggested or optional item${left === 1 ? ' was' : 's were'} left out.` : ''}`);
     } catch (error) {
       console.error('Itinerary PDF:', error);
       toast.error('Could not make the PDF. Please try again.');
