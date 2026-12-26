@@ -4,6 +4,7 @@ import { Toaster } from './components/ui/sonner';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { ROLES } from './constants/roles';
+import { NEW_COSTING } from './constants/features';
 import Quotations from './pages/Quotations';
 import TripPlanner from './pages/TripPlanner';
 import PlannerCanvas from './pages/PlannerCanvas';
@@ -15,6 +16,7 @@ import V16Dashboard from './v16/dashboard/Dashboard';
 import V16Transport from './v16/transport/Transport';
 import VisaDesk from './v16/visa/VisaDesk';
 import VisaPage from './v16/visa/VisaPage';
+import Costing from './v16/costing/Costing';
 import Itineraries from './v16/itinerary/Itineraries';
 import Suppliers from './v16/suppliers/Suppliers';
 import V16Settings from './v16/settings/Settings';
@@ -64,6 +66,7 @@ function AppRoutes() {
         <Route path="quotations"        element={<RoleRoute roles={ROLES.crm}><Quotations /></RoleRoute>} />
         <Route path="planner"           element={<RoleRoute roles={ROLES.planner}><TripPlanner /></RoleRoute>} />
         <Route path="planner/:tripId"   element={<RoleRoute roles={ROLES.planner}><PlannerCanvas /></RoleRoute>} />
+        {NEW_COSTING && <Route path="costing" element={<RoleRoute roles={ROLES.planner}><Costing /></RoleRoute>} />}
         <Route path="itinerary" element={<RoleRoute roles={ROLES.planner}><Itineraries /></RoleRoute>} />
         <Route path="visa" element={<RoleRoute roles={ROLES.visa}><VisaDesk /></RoleRoute>} />
         <Route path="visa/:visaId" element={<RoleRoute roles={ROLES.visa}><VisaPage key={location.pathname} /></RoleRoute>} />
