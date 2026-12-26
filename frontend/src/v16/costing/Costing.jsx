@@ -83,7 +83,7 @@ function Editor({ start, onDirty, onNew }) {
         <button type="button" className="v16-btn primary" onClick={download}><Download size={18} />Download draft</button>
       </PageHead>
       <Tabs label="Trip costing" options={[{ id: 'costing', name: 'Costing' }, { id: 'package', name: 'Quote / package details' }]} value={tab} onChange={setTab} />
-      <div className="v16-stack">
+      <div className="v16-stack v16-under-tabs">
         <p className="v16-panel v16-card v16-costing-note"><b>For testing only.</b> Nothing here is saved to TravelOS or used in a client quote. Download the draft to keep your work. It holds supplier prices, so don’t send it to a client.</p>
         {tab === 'costing' && <><details className="v16-panel v16-card">
           <summary>Enquiry · {[trip.client_name, trip.destination, trip.start && shortDate(trip.start)].filter(Boolean).join(' · ')}</summary>

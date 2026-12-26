@@ -9,7 +9,7 @@ import { quoteFrom, tripDays } from './quote';
 import QuotePaper from './QuotePaper';
 import { Entry, Remove, useSheet } from './sheet';
 
-const Text = ({ label, value, onChange, rows = 4 }) => <Field label={label} wide><textarea className="v16-input" rows={rows} value={value} onChange={e => onChange(e.target.value)} /></Field>;
+const Text = ({ label, value, onChange, wide, rows = 4 }) => <Field label={label} wide={wide}><textarea className="v16-input" rows={rows} value={value} onChange={e => onChange(e.target.value)} /></Field>;
 
 function Plan() {
   const { draft, set } = useSheet();
@@ -51,7 +51,7 @@ function Words() {
       <div className="v16-row v16-wrap"><button type="button" className="v16-btn" onClick={standard}>Use standard text from Settings</button><span className="v16-hint" role="status">{note}</span></div>
       <div className="v16-fields two">
         {text('remarks', 'Client remarks')}{text('child_policy', 'Child policy')}{text('inclusions', 'Inclusions')}{text('exclusions', 'Exclusions')}
-        <Text label="Terms and conditions" rows={6} value={quote.terms} onChange={v => set('quote.terms', v)} />
+        <Text label="Terms and conditions" wide rows={6} value={quote.terms} onChange={v => set('quote.terms', v)} />
       </div>
     </details>
   );

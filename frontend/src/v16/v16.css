@@ -450,6 +450,8 @@ html.v16 .v16-day[aria-pressed=true] .icons svg.v16-ink { color: #fff; }
 @media (max-width: 600px) { .v16-blocks .v16-item { flex-wrap: wrap; } .v16-blocks .v16-item-text { flex: 1 1 60%; } .v16-block-tools { margin-left: auto; } .v16-block-more { margin-left: 0; } .v16-kinds { grid-template-columns: minmax(0, 1fr); } }
 
 /* Client quotation: the same page on screen and on paper, always on white */
+.v16-under-tabs { margin-top: 14px; }
+.v16-q-scroll td:first-child { min-width: 84px; }
 .v16-line.plan { grid-template-columns: minmax(150px, 1fr) minmax(0, 3fr); align-items: start; }
 .v16-line.extra { grid-template-columns: minmax(0, 3fr) minmax(70px, 1fr) minmax(0, 2fr) minmax(0, 2fr) auto; }
 .v16-check { display: flex; align-items: center; gap: 10px; }
