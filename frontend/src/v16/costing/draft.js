@@ -68,7 +68,7 @@ function known(shape, given) {
   if (typeof shape === 'string') return ['string', 'number'].includes(typeof given) ? String(given) : shape;
   const from = given && typeof given === 'object' ? given : {};
   return Object.fromEntries(Object.entries(shape).map(([key, value]) => {
-    if (ROWS[key]) return [key, (Array.isArray(from[key]) ? from[key] : []).slice(0, 100).map(r => ({ ...known(newRow(key), r), id: crypto.randomUUID() }))];
+    if (Array.isArray(value)) return [key, (Array.isArray(from[key]) ? from[key] : []).slice(0, 100).map(r => ({ ...known(newRow(key), r), id: crypto.randomUUID() }))];
     return [key, known(value, from[key])];
   }));
 }
