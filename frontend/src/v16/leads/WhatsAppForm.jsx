@@ -14,15 +14,15 @@ const TEMPLATES = [
   { id: 'Pre-departure',     text: p => `your travel pack is ready${about('for', p)}.` },
 ];
 
-/** Prepares a WhatsApp draft. The advisor presses send in WhatsApp. */
-export default function WhatsAppForm({ name, phone, destination, stage, onClose }) {
+/** Prepares a WhatsApp draft, from `text` when given. The advisor presses send in WhatsApp. */
+export default function WhatsAppForm({ name, phone, destination, stage, text, onClose }) {
   const { user } = useAuth();
   const write = (id) => {
     const template = TEMPLATES.find(t => t.id === id);
     return `Hello ${firstWord(name)}, ${template.text(destination)}\n\n${firstWord(user?.name)} · Blue Diamond Voyage`;
   };
   const [template, setTemplate] = useState({ Quoted: 'Quote sent', 'Follow-up': 'Follow-up' }[stage] || 'Enquiry received');
-  const [message, setMessage] = useState(() => write(template));
+  const [message, setMessage] = useState(() => text || write(template));
   const number = useMemo(() => whatsappNumber(phone), [phone]);
 
   const choose = (id) => { setTemplate(id); setMessage(write(id)); };
@@ -37,7 +37,7 @@ export default function WhatsAppForm({ name, phone, destination, stage, onClose 
         <span className="v16-tile blue"><UserRound size={18} /></span>
         <span className="v16-item-text"><b>{name}</b><small>{destination || 'No destination yet'}</small></span>
       </div>
-      <Tabs label="Message" options={TEMPLATES} value={template} onChange={choose} />
+      {!text && <Tabs label="Message" options={TEMPLATES} value={template} onChange={choose} />}
       <textarea className="v16-input" rows={6} aria-label="Message" value={message} onChange={e => setMessage(e.target.value)} />
       <p className="v16-hint">
         {number ? `Opens a draft to +${number}. You press send in WhatsApp.`

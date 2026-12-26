@@ -11,7 +11,7 @@ const PAGES = {
   enquiry: { roles: ROLES.crm, to: id => `/app/crm/lead/${id}` },
   client: { roles: ROLES.crm, to: id => `/app/crm/client/${id}` },
   quote: { roles: ROLES.crm, to: () => '/app/quotations', state: id => ({ openQuoteId: id }) },
-  visa: { roles: ROLES.visa, to: () => '/app/visa' },
+  visa: { roles: ROLES.visa, to: id => `/app/visa/${id}` },
   transport: { roles: ROLES.transport, to: () => '/app/transport' },
 };
 
