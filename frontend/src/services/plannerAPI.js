@@ -73,10 +73,3 @@ export const flagDivergence = (tripId, payload) =>
     method: 'PATCH',
     body: JSON.stringify(payload),
   });
-
-// ── Compass AI × Itinerary Auto-Build ────────────────────────────────────────
-export const aiGenerateItinerary = (payload) =>
-  apiFetch('/itinerary/ai-generate', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
