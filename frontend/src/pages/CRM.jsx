@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { Button } from '../components/ui/button';
 import { Plus, RefreshCw } from 'lucide-react';
@@ -37,6 +38,15 @@ export default function CRM() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  // Search can start a new enquiry from any page.
+  const { state: request, pathname } = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!request?.newEnquiry) return;
+    setShowIntake(true);
+    navigate(pathname, { replace: true }); // so a reload doesn't open it again
+  }, [request, pathname, navigate]);
 
   const handleLeadCreated = (lead) => {
     setEnquiries(prev => [lead, ...prev]);

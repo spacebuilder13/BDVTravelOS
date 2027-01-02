@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '../components/ui/button';
 import { QuoteList } from '../components/quotes/QuoteList';
 import { QuoteBuilderModal } from '../components/quotes/QuoteBuilderModal';
@@ -17,6 +18,17 @@ export default function Quotations() {
   useEffect(() => {
     loadQuotes();
   }, []);
+
+  // Search can open a quote, or start a new one, from any page.
+  const { state: request, pathname } = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!request?.newQuote && !request?.openQuoteId) return;
+    if (request.newQuote) handleNewQuote();
+    else quotesAPI.get(request.openQuoteId).then(r => setSelectedQuote(r.data)).catch(() => toast.error('Failed to open the quote'));
+    navigate(pathname, { replace: true }); // so a reload doesn't open it again
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [request]);
 
   const loadQuotes = async () => {
     setLoading(true);
