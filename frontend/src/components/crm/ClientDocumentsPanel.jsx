@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { clientDocumentsAPI } from '../../services/api';
+import { fileLink } from '../../services/fileLinks';
 import { toast } from 'sonner';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
@@ -15,7 +16,6 @@ import {
 } from 'lucide-react';
 import { format, parseISO, isValid } from 'date-fns';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || '';
 
 export const DOC_CATEGORIES = [
   {
@@ -77,7 +77,7 @@ export const DOC_CATEGORIES = [
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function getFileUrl(file) {
-  return `${BACKEND_URL}${file.file_url}`;
+  return fileLink(file.file_url);
 }
 
 function isImage(file) {

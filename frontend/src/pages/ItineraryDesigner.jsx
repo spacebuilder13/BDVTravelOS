@@ -3,6 +3,7 @@
 // Day-wise timeline itinerary builder with 10 structured block types
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { fileLink } from '../services/fileLinks';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -560,7 +561,7 @@ const BlockCard = ({ block, onEdit, onDelete, onMoveUp, onMoveDown, isFirst, isL
         {block.data?.image_url && (
           <div className="relative w-full overflow-hidden" style={{maxHeight: 140}}>
             <img
-              src={`${process.env.REACT_APP_BACKEND_URL}${block.data.image_url}`}
+              src={fileLink(block.data.image_url)}
               alt="Block"
               className="w-full object-cover"
               style={{maxHeight: 140, borderBottom: '1px solid var(--stroke-soft)'}}
@@ -601,7 +602,7 @@ const BlockImageUpload = ({ blockId, imageUrl, onUploaded, onRemove }) => {
       {imageUrl ? (
         <div className="relative rounded-lg overflow-hidden border" style={{borderColor:'var(--stroke-soft)'}}>
           <img
-            src={`${process.env.REACT_APP_BACKEND_URL}${imageUrl}`}
+            src={fileLink(imageUrl)}
             alt="Block preview"
             className="w-full object-cover rounded-lg"
             style={{maxHeight: 160}}
@@ -1086,14 +1087,13 @@ const ItineraryBuilder = ({ itinerary, onBack, onSaved }) => {
       };
 
       // ── Image pre-loader (CORS-safe via fetch → base64) ───────────────────────
-      const backendUrl = process.env.REACT_APP_BACKEND_URL || '';
       const imageCache = {};
       const imageDims  = {};
 
       const preload = async (relUrl) => {
         if (!relUrl || imageCache[relUrl] !== undefined) return;
         try {
-          const res = await fetch(`${backendUrl}${relUrl}`);
+          const res = await fetch(fileLink(relUrl));
           if (!res.ok) { imageCache[relUrl] = null; return; }
           const blob = await res.blob();
           const b64 = await new Promise(r => {

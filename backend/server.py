@@ -1,6 +1,5 @@
 from fastapi import FastAPI, APIRouter, Depends, HTTPException, File, UploadFile, Form, Request as FastAPIRequest, Response
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from fastapi.staticfiles import StaticFiles
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -15,7 +14,8 @@ import re
 import httpx
 from jose import JWTError, jwt
 from passlib.context import CryptContext
-from fastapi.responses import StreamingResponse
+from pymongo import ReturnDocument
+from fastapi.responses import StreamingResponse, FileResponse
 import io
 import shutil
 from openpyxl import Workbook
@@ -45,6 +45,16 @@ if not SECRET_KEY:
     raise RuntimeError("JWT_SECRET is required")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_HOURS = 24
+FILE_TOKEN_EXPIRE_MINUTES = 60
+
+# Sign-in protection: this many wrong PINs in a row pauses that staff member's
+# sign-in for LOGIN_LOCK_MINUTES. An admin's "Reset PIN" clears the pause.
+LOGIN_MAX_FAILURES = 5
+LOGIN_LOCK_MINUTES = 15
+
+# PINs this file has shipped with (DEFAULT_STAFF, seed_protected_admins) plus the
+# first ones anyone would guess. Signing in with one forces a PIN change.
+WEAK_PINS = {str(d) * 4 for d in range(10)} | {"1234", "4321", "0123", "1212", "2580"}
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 # auto_error=False so the dependency doesn't 401 when no Authorization header is present
@@ -83,6 +93,40 @@ def create_access_token(data: dict):
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
 
+def create_file_token(staff: dict) -> str:
+    """Short-lived token that only opens /api/uploads links.
+
+    <img> tags and new browser tabs cannot send an Authorization header, so file
+    links carry this in the address instead. It is refused everywhere else.
+    """
+    expire = datetime.now(timezone.utc) + timedelta(minutes=FILE_TOKEN_EXPIRE_MINUTES)
+    return jwt.encode(
+        {"sub": staff["id"], "scope": "files", "pv": staff.get("pin_version", 0), "exp": expire},
+        SECRET_KEY, algorithm=ALGORITHM,
+    )
+
+
+async def _staff_from_token(token: str, scope: Optional[str] = None) -> dict:
+    """Return the staff record a token belongs to, or raise 401."""
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+    except JWTError:
+        raise HTTPException(status_code=401, detail="Invalid token")
+    if payload.get("scope") != scope or not payload.get("sub"):
+        raise HTTPException(status_code=401, detail="Invalid token")
+    staff = await db.staff.find_one({"id": payload["sub"]})
+    if not staff:
+        raise HTTPException(status_code=401, detail="User not found")
+    # Changing or resetting a PIN raises pin_version, which ends older sessions.
+    if payload.get("pv", 0) != staff.get("pin_version", 0):
+        raise HTTPException(status_code=401, detail="Your PIN was changed. Please sign in again.")
+    return staff
+
+
+# While a starter PIN is still in use, only these routes answer.
+PIN_CHANGE_ROUTES = {"/api/auth/me", "/api/auth/change-pin", "/api/auth/logout"}
+
+
 async def get_current_user(
     request: FastAPIRequest,
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
@@ -106,19 +150,12 @@ async def get_current_user(
         token = request.cookies.get("bdvv_token")
     if not token:
         raise HTTPException(status_code=401, detail="Not authenticated")
-    try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        user_id = payload.get("sub")
-        if not user_id:
-            raise HTTPException(status_code=401, detail="Invalid token")
-        user = await db.staff.find_one({"id": user_id})
-        if not user:
-            raise HTTPException(status_code=401, detail="User not found")
-        current = serialize_doc({k: v for k, v in user.items() if k not in ['_id', 'pin_hash']})
-        request.state.current_user = current
-        return current
-    except JWTError:
-        raise HTTPException(status_code=401, detail="Invalid token")
+    user = await _staff_from_token(token)
+    if user.get("must_change_pin") and request.url.path not in PIN_CHANGE_ROUTES:
+        raise HTTPException(status_code=403, detail="Choose a new PIN before continuing")
+    current = serialize_doc({k: v for k, v in user.items() if k not in ['_id', 'pin_hash']})
+    request.state.current_user = current
+    return current
 
 
 # ── Role policy: who may change what, checked on the server ──────────────────
@@ -254,6 +291,11 @@ def get_initials(name: str) -> str:
 class PinLoginRequest(BaseModel):
     staff_id: str
     pin: str
+
+
+class PinChangeRequest(BaseModel):
+    current_pin: str
+    new_pin: str
 
 
 class StaffCreate(BaseModel):
@@ -454,24 +496,67 @@ class VisaApplicationCreate(BaseModel):
 
 @api_router.get("/auth/staff")
 async def get_staff_list():
-    staff = await db.staff.find({"is_active": True}, {"_id": 0, "pin_hash": 0}).to_list(100)
+    # Public, so only what the sign-in page draws. Never show who still has a starter PIN.
+    staff = await db.staff.find(
+        {"is_active": True},
+        {"_id": 0, "id": 1, "name": 1, "role": 1, "initials": 1, "avatar_color": 1},
+    ).to_list(100)
     return [serialize_doc(s) for s in staff]
 
 
-@api_router.post("/auth/login")
-async def pin_login(request: PinLoginRequest, response: Response):
-    staff = await db.staff.find_one({"id": request.staff_id})
-    if not staff:
-        raise HTTPException(status_code=401, detail="Staff not found")
-    if not pwd_context.verify(request.pin, staff.get("pin_hash", "")):
-        raise HTTPException(status_code=401, detail="Incorrect PIN")
+def _check_new_pin(pin: str):
+    if len(pin) != 4 or not (pin.isascii() and pin.isdigit()):
+        raise HTTPException(status_code=400, detail="PIN must be exactly 4 digits")
+    if pin in WEAK_PINS:
+        raise HTTPException(status_code=400, detail="That PIN is too easy to guess. Choose another.")
 
+
+async def _verify_pin_with_limit(staff: dict, pin: str):
+    """Check a PIN, counting wrong tries. Raises 429 while sign-in is paused."""
+    staff_id = staff["id"]
+    now = datetime.now(timezone.utc)
+    # A pause that has run out starts a fresh count.
+    await db.login_attempts.delete_one({"_id": staff_id, "locked_until": {"$lte": now.isoformat()}})
+    # Count the try before checking it, so tries sent at the same moment all count.
+    attempt = await db.login_attempts.find_one_and_update(
+        {"_id": staff_id},
+        {"$inc": {"count": 1}, "$set": {"last_at": now.isoformat()}},
+        upsert=True,
+        return_document=ReturnDocument.AFTER,
+    )
+    if attempt["count"] >= LOGIN_MAX_FAILURES and not attempt.get("locked_until"):
+        until = now + timedelta(minutes=LOGIN_LOCK_MINUTES)
+        await db.login_attempts.update_one(
+            {"_id": staff_id, "locked_until": {"$exists": False}},
+            {"$set": {"locked_until": until.isoformat()}},
+        )
+    paused = HTTPException(
+        status_code=429,
+        detail=f"Too many wrong PINs. Try again in {LOGIN_LOCK_MINUTES} minutes, or ask an admin to reset your PIN.",
+    )
+    if attempt["count"] > LOGIN_MAX_FAILURES:
+        raise paused
+    if not pwd_context.verify(pin, staff.get("pin_hash", "")):
+        if attempt["count"] >= LOGIN_MAX_FAILURES:
+            await db.activity_log.insert_one({
+                "id": str(uuid.uuid4()), "entity_type": "auth", "entity_id": staff_id,
+                "action": "login_paused",
+                "details": f"Sign-in paused for {staff['name']} after {LOGIN_MAX_FAILURES} wrong PINs",
+                "user_name": staff["name"], "created_at": now.isoformat(),
+            })
+            raise paused
+        raise HTTPException(status_code=401, detail="Incorrect PIN")
+    await db.login_attempts.delete_one({"_id": staff_id})
+
+
+def _start_session(response: Response, staff: dict) -> dict:
+    """Set the session cookie and build the sign-in response body."""
     token = create_access_token({
         "sub": staff["id"],
         "name": staff["name"],
-        "role": staff["role"]
+        "role": staff["role"],
+        "pv": staff.get("pin_version", 0),
     })
-
     # Set httpOnly cookie — inaccessible to JavaScript, resistant to XSS token theft
     # samesite="none" + secure=True is required because the frontend (Vercel) and
     # backend (Railway) are on different domains — a cross-site "lax" cookie would
@@ -486,6 +571,23 @@ async def pin_login(request: PinLoginRequest, response: Response):
         path="/",
     )
 
+    user_data = serialize_doc({k: v for k, v in staff.items() if k not in ['_id', 'pin_hash']})
+    body = {"token": token, "user": user_data}
+    if not staff.get("must_change_pin"):
+        body["file_token"] = create_file_token(staff)
+    # Return token in body as well for clients that need it (backward compatibility)
+    return body
+
+
+@api_router.post("/auth/login")
+async def pin_login(request: PinLoginRequest, response: Response):
+    staff = await db.staff.find_one({"id": request.staff_id})
+    if not staff:
+        raise HTTPException(status_code=401, detail="Staff not found")
+    await _verify_pin_with_limit(staff, request.pin)
+    if request.pin in WEAK_PINS and not staff.get("must_change_pin"):
+        await db.staff.update_one({"id": staff["id"]}, {"$set": {"must_change_pin": True}})
+        staff["must_change_pin"] = True
     await db.activity_log.insert_one({
         "id": str(uuid.uuid4()),
         "entity_type": "auth",
@@ -496,9 +598,42 @@ async def pin_login(request: PinLoginRequest, response: Response):
         "created_at": datetime.now(timezone.utc).isoformat()
     })
 
-    user_data = serialize_doc({k: v for k, v in staff.items() if k not in ['_id', 'pin_hash']})
-    # Return token in body as well for clients that need it (backward compatibility)
-    return {"token": token, "user": user_data}
+    return _start_session(response, staff)
+
+
+@api_router.post("/auth/change-pin")
+async def change_own_pin(
+    data: PinChangeRequest,
+    response: Response,
+    current_user: dict = Depends(get_current_user),
+):
+    """Let a signed-in person replace their own PIN. Ends their other sessions."""
+    staff = await db.staff.find_one({"id": current_user["id"]})
+    await _verify_pin_with_limit(staff, data.current_pin)
+    _check_new_pin(data.new_pin)
+    if data.new_pin == data.current_pin:
+        raise HTTPException(status_code=400, detail="Choose a PIN different from your current one")
+    now = datetime.now(timezone.utc).isoformat()
+    updated = await db.staff.find_one_and_update(
+        {"id": staff["id"]},
+        {
+            "$set": {"pin_hash": pwd_context.hash(data.new_pin), "updated_at": now},
+            "$unset": {"must_change_pin": ""},
+            "$inc": {"pin_version": 1},
+        },
+        return_document=ReturnDocument.AFTER,
+    )
+    await db.activity_log.insert_one({
+        "id": str(uuid.uuid4()), "entity_type": "auth", "entity_id": staff["id"],
+        "action": "pin_changed", "details": f"{staff['name']} changed their PIN",
+        "user_name": staff["name"], "created_at": now,
+    })
+    return _start_session(response, updated)
+
+
+@api_router.get("/auth/file-token")
+async def get_file_token(current_user: dict = Depends(get_current_user)):
+    return {"file_token": create_file_token(current_user)}
 
 
 @api_router.post("/auth/logout")
@@ -1037,7 +1172,7 @@ async def delete_saved_site(site_id: str, current_user: dict = Depends(get_curre
 
 @api_router.get("/staff")
 async def get_staff(current_user: dict = Depends(get_current_user)):
-    staff = await db.staff.find({}, {"_id": 0, "pin_hash": 0}).to_list(100)
+    staff = await db.staff.find({}, {"_id": 0, "pin_hash": 0, "must_change_pin": 0, "pin_version": 0}).to_list(100)
     return [serialize_doc(s) for s in staff]
 
 
@@ -1755,6 +1890,47 @@ async def startup_event():
     await migrate_stages()
 
 
+# ── Opening uploaded files ──────────────────────────────────────────────────
+
+UPLOAD_MEDIA_TYPES = {
+    ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+    ".webp": "image/webp", ".pdf": "application/pdf",
+}
+
+
+@api_router.get("/uploads/{file_path:path}")
+async def open_uploaded_file(
+    file_path: str,
+    request: FastAPIRequest,
+    t: Optional[str] = None,
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
+):
+    """Serve an uploaded file to signed-in staff only.
+
+    Accepts the normal session, or `?t=` with a file token for <img> and new tabs.
+    """
+    if t:
+        staff = await _staff_from_token(t, scope="files")
+        if staff.get("must_change_pin"):
+            raise HTTPException(status_code=403, detail="Choose a new PIN before continuing")
+    else:
+        await get_current_user(request, credentials)
+    root = UPLOADS_DIR.resolve()
+    target = (root / file_path).resolve()
+    if not target.is_relative_to(root) or not target.is_file():
+        raise HTTPException(status_code=404, detail="File not found")
+    return FileResponse(
+        target,
+        # Anything that isn't a known image or PDF downloads instead of opening.
+        media_type=UPLOAD_MEDIA_TYPES.get(target.suffix.lower(), "application/octet-stream"),
+        headers={
+            "Cache-Control": "private, no-store",
+            "Referrer-Policy": "no-referrer",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
 # ── File Upload Endpoints ───────────────────────────────────────────────────
 
 @api_router.post("/file-upload/{module}/{record_id}")
@@ -2291,7 +2467,7 @@ async def update_brand_settings(
 
 @api_router.get("/staff")
 async def list_all_staff(current_user: dict = Depends(get_current_user)):
-    staff = await db.staff.find({}, {"_id": 0, "pin_hash": 0}).sort("name", 1).to_list(200)
+    staff = await db.staff.find({}, {"_id": 0, "pin_hash": 0, "must_change_pin": 0, "pin_version": 0}).sort("name", 1).to_list(200)
     return [serialize_doc(s) for s in staff]
 
 
@@ -2302,8 +2478,7 @@ async def create_staff(
 ):
     if current_user.get("role") != "admin":
         raise HTTPException(status_code=403, detail="Admin only")
-    if len(data.pin) != 4 or not data.pin.isdigit():
-        raise HTTPException(status_code=400, detail="PIN must be exactly 4 digits")
+    _check_new_pin(data.pin)
     # Check duplicate name
     existing = await db.staff.find_one({"name": {"$regex": f"^{data.name.strip()}$", "$options": "i"}})
     if existing:
@@ -2350,7 +2525,7 @@ async def update_staff(
         update_data["role"] = data.role
     update_data["updated_at"] = datetime.now(timezone.utc).isoformat()
     await db.staff.update_one({"id": staff_id}, {"$set": update_data})
-    updated = await db.staff.find_one({"id": staff_id}, {"_id": 0, "pin_hash": 0})
+    updated = await db.staff.find_one({"id": staff_id}, {"_id": 0, "pin_hash": 0, "must_change_pin": 0, "pin_version": 0})
     return serialize_doc(updated)
 
 
@@ -2362,15 +2537,19 @@ async def reset_staff_pin(
 ):
     if current_user.get("role") != "admin":
         raise HTTPException(status_code=403, detail="Admin only")
-    if len(data.new_pin) != 4 or not data.new_pin.isdigit():
-        raise HTTPException(status_code=400, detail="PIN must be exactly 4 digits")
+    _check_new_pin(data.new_pin)
     staff = await db.staff.find_one({"id": staff_id})
     if not staff:
         raise HTTPException(status_code=404, detail="Staff not found")
     await db.staff.update_one(
         {"id": staff_id},
-        {"$set": {"pin_hash": pwd_context.hash(data.new_pin), "updated_at": datetime.now(timezone.utc).isoformat()}}
+        {
+            "$set": {"pin_hash": pwd_context.hash(data.new_pin), "updated_at": datetime.now(timezone.utc).isoformat()},
+            "$unset": {"must_change_pin": ""},
+            "$inc": {"pin_version": 1},
+        }
     )
+    await db.login_attempts.delete_one({"_id": staff_id})
     return {"status": "PIN reset successfully"}
 
 
@@ -5831,9 +6010,6 @@ async def run_migration(current_user: dict = Depends(get_current_user)):
 
 # Every /api route passes through the role policy (see WRITE_ROLE_POLICY).
 app.include_router(api_router, dependencies=[Depends(enforce_role_policy)])
-
-# ── Serve uploaded files as static (/api/uploads/...)  ─────────────────────
-app.mount("/api/uploads", StaticFiles(directory=str(UPLOADS_DIR)), name="uploads")
 
 app.add_middleware(
     CORSMiddleware,

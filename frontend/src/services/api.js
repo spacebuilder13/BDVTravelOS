@@ -46,7 +46,9 @@ export const authAPI = {
   getStaff: () => api.get('/auth/staff'),
   login: (staff_id, pin) => api.post('/auth/login', { staff_id, pin }),
   logout: () => api.post('/auth/logout'),
-  me: () => api.get('/auth/me')
+  me: () => api.get('/auth/me'),
+  changePin: (current_pin, new_pin) => api.post('/auth/change-pin', { current_pin, new_pin }),
+  fileToken: () => api.get('/auth/file-token'),
 };
 
 // Enquiries API

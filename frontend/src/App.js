@@ -35,7 +35,7 @@ function ProtectedRoute({ children }) {
       </div>
     );
   }
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user || user.must_change_pin) return <Navigate to="/login" replace />;
   return children;
 }
 
@@ -61,7 +61,7 @@ function AppRoutes() {
   const { user } = useAuth();
   return (
     <Routes>
-      <Route path="/login" element={user ? <Navigate to="/app/dashboard" replace /> : <Login />} />
+      <Route path="/login" element={user && !user.must_change_pin ? <Navigate to="/app/dashboard" replace /> : <Login />} />
       <Route path="/app" element={<ProtectedRoute><AppShell /></ProtectedRoute>}>
         <Route path="dashboard" element={<Dashboard />} />
         <Route path="crm" element={<RoleRoute roles={ROLES.crm}><CRM /></RoleRoute>} />
