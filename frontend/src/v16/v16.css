@@ -65,8 +65,6 @@ html.v16 :is(.tracking-wider, .tracking-widest) { letter-spacing: .03em; }
 
 /* Many of those screens set a fixed dark text colour on buttons filled with --cta. */
 html.v16 :is([style*="background: var(--cta);"], [style*="background-color: var(--cta);"], [data-state=active][class*="active]:bg-[var(--cta)]"]) { color: var(--v-p) !important; }
-/* The Compass page sizes itself for the old top and bottom bars. */
-.v16-page [data-testid=ai-assistant-page] { height: 100% !important; margin: 0; }
 
 /* ── Basics ── */
 :is(.v16-shell, .v16-signin, .v16-modal, .v16-menu) { font: 17px/1.5 var(--v-font); color: var(--v-ink); }

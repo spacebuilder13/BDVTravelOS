@@ -1,5 +1,5 @@
 import {
-  BookOpen, BriefcaseBusiness, Calculator, Car, Compass, FileCheck, Globe,
+  BookOpen, BriefcaseBusiness, Calculator, Car, FileCheck, Globe,
   LayoutGrid, Map, Settings, Users,
 } from 'lucide-react';
 import { ROLES } from '../constants/roles';
@@ -29,7 +29,6 @@ export const NAV_SECTIONS = [
   {
     label: 'Resources',
     items: [
-      { id: 'ai',       label: 'Compass AI', icon: Compass,  path: '/app/ai',       roles: null },
       { id: 'settings', label: 'Settings',   icon: Settings, path: '/app/settings', roles: ROLES.admin },
     ],
   },

@@ -34,7 +34,7 @@ The three copies are identical. If you change one, change the other two.
 ## Architecture
 
 - `backend/server.py` — the entire FastAPI backend lives in this one file (~5,700 lines). All routes are under `/api` via `api_router`. There is no `models/`, `routes/`, or `services/` split — when adding features, follow the existing pattern of grouping related endpoints together in the file rather than introducing a new module structure, unless asked to refactor.
-- `frontend/src/pages/*` — one file per top-level screen, routed in `frontend/src/App.js`. Key pages: `CRM.jsx` (Inquiry & Intake), `Quotations.jsx` (Quotation & Calculator), `Visa.jsx` (Visa Documents), plus `TripPlanner`/`PlannerCanvas`/`ItineraryDesigner`, `Transport`, `Maps`, `Browser`, `CompassHub`/`AIAssistant`.
+- `frontend/src/pages/*` — one file per top-level screen, routed in `frontend/src/App.js`. Key pages: `CRM.jsx` (Inquiry & Intake), `Quotations.jsx` (Quotation & Calculator), `Visa.jsx` (Visa Documents), plus `TripPlanner`/`PlannerCanvas`/`ItineraryDesigner`, `Transport`, `Maps`, `Browser`.
 - `frontend/src/services/*API.js` — thin axios wrappers per domain; all API calls go through `REACT_APP_BACKEND_URL`.
 - Auth: staff log in with a name + 4-digit PIN (not email/password). JWT issued on login, stored as an httpOnly cookie (`bdvv_token`) with a Bearer-header fallback. See `get_current_user` in `server.py`.
 - Database: MongoDB via Motor (`db = client[DB_NAME]`), collections are plain dicts, no ORM/schema layer.
@@ -42,9 +42,9 @@ The three copies are identical. If you change one, change the other two.
 
 ## Environment variables
 
-Backend (`backend/.env.example`): `MONGO_URL`, `DB_NAME`, `JWT_SECRET`, `CORS_ORIGINS`, `LLM_API_KEY` (Anthropic key — used by the Compass AI Assistant and itinerary-AI features). `JWT_SECRET` is required at startup. There is no built-in fallback.
+Backend (`backend/.env.example`): `MONGO_URL`, `DB_NAME`, `JWT_SECRET`, `CORS_ORIGINS`, `LLM_API_KEY` (Anthropic key — used by "Fill from a link" in the Itinerary Designer). `JWT_SECRET` is required at startup. There is no built-in fallback.
 
-**Note on AI integration:** the original app called Emergent's `emergentintegrations` package (a thin LLM router keyed by `EMERGENT_LLM_KEY`). That package has since been pulled from PyPI and can no longer be installed outside Emergent's platform. It's been replaced with a small local `LlmChat`/`UserMessage`/`FileContent` shim near the top of the Compass AI section in `server.py` that calls the official `anthropic` SDK directly — the three call sites (`compass_chat`, the link-extraction endpoint, and `ai_generate_itinerary`) are otherwise unchanged. Model IDs were also updated from Emergent-era aliases (`claude-sonnet-4-5`/`-4-6`) to the current real Anthropic model ID `claude-sonnet-5`.
+**Note on AI integration:** the original app called Emergent's `emergentintegrations` package (a thin LLM router keyed by `EMERGENT_LLM_KEY`). That package has since been pulled from PyPI and can no longer be installed outside Emergent's platform. It's been replaced with a small local `LlmChat`/`UserMessage` shim in `server.py` that calls the official `anthropic` SDK directly. The link-extraction endpoint is the only call site left. Model IDs were also updated from Emergent-era aliases (`claude-sonnet-4-5`/`-4-6`) to the current real Anthropic model ID `claude-sonnet-5`.
 
 Frontend (`frontend/.env.example`): `REACT_APP_BACKEND_URL` — must point at the deployed backend's public URL, no trailing slash.
 
