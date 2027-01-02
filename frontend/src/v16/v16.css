@@ -390,6 +390,33 @@ html.v16 .v16-day[aria-pressed=true] .icons svg.v16-ink { color: #fff; }
 @media (max-width: 600px) { .v16-search-row { grid-template-columns: minmax(0, 1fr); } .v16-doclist .v16-item:has(.v16-doc-tools) { flex-wrap: wrap; } .v16-doclist .v16-item:has(.v16-doc-tools) .v16-item-text { flex-basis: 100%; } }
 @media print { .v16-noprint, .v16-doc-tools .v16-btn, .v16-card > .v16-between > .v16-btn { display: none; } .v16-item { break-inside: avoid; } }
 
+/* Suppliers and settings */
+.v16-supplier-tools { flex-wrap: wrap; }
+.v16-supplier-tools > .v16-input { width: auto; flex: 0 1 320px; }
+.v16-suppliers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.v16-suppliers section { padding: 14px; border-radius: 12px; background: var(--v-bg); }
+.v16-suppliers h2 { font-size: 17px; }
+.v16-suppliers ul { margin: 6px 0 0; padding: 0; list-style: none; }
+.v16-suppliers li { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--v-line); }
+.v16-suppliers li:last-child { border-bottom: 0; }
+.v16-suppliers li > :first-child { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; padding: 12px 0; font-weight: 650; overflow-wrap: anywhere; }
+.v16-suppliers li > a:hover { color: var(--v-b); }
+.v16-suppliers li svg { flex: none; }
+.v16-suppliers li a:focus-visible { outline: 3px solid var(--v-b); outline-offset: 2px; }
+.v16-suppliers li .v16-btn { padding: 8px; color: var(--v-m); }
+.v16-ideas { margin-top: 14px; }
+.v16-ideas .v16-btn { font-size: 15px; font-weight: 500; }
+.v16-roles { width: 100%; border-collapse: collapse; text-align: center; }
+.v16-roles :is(th, td) { padding: 11px 6px; border-bottom: 1px solid var(--v-line); }
+.v16-roles :is(th:first-child) { text-align: left; font-weight: 500; }
+.v16-roles thead th { background: var(--v-bg); font-size: 15px; font-weight: 650; color: var(--v-m); }
+.v16-roles .v16-tag { padding: 2px 7px; }
+.v16-logo { flex-wrap: wrap; margin-bottom: 18px; }
+.v16-logo img { width: 84px; height: 84px; padding: 6px; border: 1px solid var(--v-line); border-radius: 12px; background: #fff; object-fit: contain; }
+.v16-input:disabled { background: var(--v-bg); color: var(--v-m); opacity: 1; }
+@media (max-width: 1050px) { .v16-suppliers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .v16-suppliers { grid-template-columns: minmax(0, 1fr); } .v16-roles { font-size: 15px; } .v16-roles :is(th, td) { padding-inline: 3px; } .v16-roles thead th { font-size: 13px; } }
+
 @media (max-width: 1050px) { .v16-maps { grid-template-columns: minmax(0, 1fr); } .v16-routes { max-height: 420px; } }
 
 @media (max-height: 940px) {
