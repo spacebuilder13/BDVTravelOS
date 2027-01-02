@@ -23,6 +23,8 @@ const ROWS = {
   stays: () => ({ city: '', name: '', from: '', to: '', room: '', meal: '', adult: '', child: '', infant: '' }),
   activities: () => ({ label: '', adult: '', child: '', infant: '' }),
   rides: () => ({ label: '', adult: '', child: '', infant: '' }),
+  extras: () => ({ label: '', qty: '1', price: '', cost: '' }),
+  plan: () => ({ city: '', text: '' }),
 };
 export const newRow = (kind) => ({ id: crypto.randomUUID(), ...ROWS[kind]() });
 
@@ -39,6 +41,9 @@ export function newDraft(kind = 'international', trip = {}) {
     source: 'itemised', currency: 'USD', roe: '', roe_adjustment: '0', roe_date: '', stays: [], activities: [], rides: [],
     dmc: { name: '', amount: '', basis: 'person', copy: Object.fromEntries(DMC_AREAS.map(([key]) => [key, ''])) },
     charges: { adult: '', child: '', infant: '' }, charges_basis: 'person', charges_in: 'land', gst: '5', tcs: '2',
+    // what the client reads
+    extras: [], plan: [],
+    quote: { reference: '', valid: '', remarks: '', inclusions: '', exclusions: '', child_policy: '', terms: '' },
   };
 }
 
@@ -132,6 +137,15 @@ export function toRequest(d) {
     flights: keepFlights ? flights : [],
     airfare_fee: number(d.airfare_fee, 'Air service fee'),
     documents: [...priced(d.visas, 'Visa'), ...priced(d.policies, 'Insurance')],
+    extras: d.extras.flatMap((x, i) => {
+      if (!x.label.trim() && !x.price.trim() && !x.cost.trim()) return [];
+      const name = named(x, 'Supplement', i);
+      if (!x.label.trim()) say(`${name}: add a description.`);
+      const row = { label: name, qty: whole(x.qty, `${name} quantity`), price: number(x.price, `${name} rate`), cost: number(x.cost, `${name} supplier cost`) };
+      if (!row.qty) say(`${name}: the quantity must be at least 1.`);
+      if (!row.price) say(`${name}: add the final rate.`);
+      return row.qty && row.price ? [row] : [];
+    }),
   };
 
   if (domestic) {
