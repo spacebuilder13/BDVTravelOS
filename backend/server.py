@@ -1925,13 +1925,13 @@ def generate_quote_pdf(quote: dict) -> bytes:
         story.append(it)
         story.append(Spacer(1, 5 * mm))
 
-    gt = quote.get("grand_total_base", 0)
+    gt = quote.get("grand_total_base") or 0
     bc = quote.get("base_currency", "INR")
 
     # ── Grand Total only — no breakdown rows shown to client ──────────────────
-    gst_r  = quote.get("gst_rate", 0)
+    gst_r  = quote.get("gst_rate") or 0
     tcs_en = quote.get("tcs_enabled", False)
-    tcs_r  = quote.get("tcs_rate", 0)
+    tcs_r  = quote.get("tcs_rate") or 0
     tax_note = f"(Incl. GST {float(gst_r):.1f}%"
     if tcs_en:
         tax_note += f" + TCS {float(tcs_r):.1f}%"
@@ -2084,9 +2084,9 @@ def generate_quote_excel(quote: dict) -> bytes:
     r += 1
 
     # Build tax note
-    gst_r  = quote.get("gst_rate", 0)
+    gst_r  = quote.get("gst_rate") or 0
     tcs_en = quote.get("tcs_enabled", False)
-    tcs_r  = quote.get("tcs_rate", 0)
+    tcs_r  = quote.get("tcs_rate") or 0
     tax_note = f"Incl. GST {float(gst_r):.1f}%"
     if tcs_en:
         tax_note += f" + TCS {float(tcs_r):.1f}%"
@@ -3006,12 +3006,6 @@ async def update_brand_settings(
 
 
 # ── Staff Management Endpoints ──────────────────────────────────────────────
-
-@api_router.get("/staff")
-async def list_all_staff(current_user: dict = Depends(get_current_user)):
-    staff = await db.staff.find({}, {"_id": 0, "pin_hash": 0, "must_change_pin": 0, "pin_version": 0}).sort("name", 1).to_list(200)
-    return [serialize_doc(s) for s in staff]
-
 
 @api_router.post("/staff")
 async def create_staff(

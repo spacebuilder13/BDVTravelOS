@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowUpRight, ChevronRight, Plus, Route, Search } from 'lucide-react';
 import { ROLES } from '../../constants/roles';
 import { useAuth } from '../../contexts/AuthContext';
+import { listComponents } from '../../services/plannerAPI';
 import { getTripFull, listTrips } from '../../services/tripAPI';
 import { plural } from '../dashboard/services';
 import { PageHead, PageState, Panel } from '../leads/parts';
@@ -20,7 +21,8 @@ function SavedRoute({ trip }) {
     let live = true; // ignore an answer that arrives after another route was chosen
     setFailed(false);
     getTripFull(trip.id)
-      .then(full => live && setPoints(pointsOf(full)))
+      .then(async full => pointsOf(full, full.stops.length ? [] : await listComponents(trip.id)))
+      .then(list => live && setPoints(list))
       .catch(() => live && setFailed(true));
     return () => { live = false; };
   }, [trip.id]);
@@ -45,7 +47,7 @@ function SavedRoute({ trip }) {
             ))}
           </ol>
         </>
-      ) : <div className="v16-empty">This trip has no stops yet. Add them in the Trip Planner.</div>}
+      ) : <div className="v16-empty">This trip has no places on the map yet. Open the trip and choose a location for its items.</div>}
     </Panel>
   );
 }
