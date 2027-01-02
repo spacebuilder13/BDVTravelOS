@@ -3,7 +3,6 @@ import { ArrowRight, Check, Moon, Sun } from 'lucide-react';
 import { LOGIN } from '../constants/testIds';
 import { ROLE_LABELS } from '../constants/roles';
 import { useTheme } from '../contexts/ThemeContext';
-import { useUiVersion } from '../contexts/UiVersionContext';
 import { usePinSignIn } from '../hooks/usePinSignIn';
 import { Mountains, Wordmark } from './Brand';
 
@@ -18,7 +17,6 @@ const BUTTONS = { pin: 'Sign in', choose: 'Continue', confirm: 'Save new PIN' };
 
 export default function V16Login() {
   const { isDark, toggleTheme } = useTheme();
-  const { setV16 } = useUiVersion();
   const { staffList, loadingStaff, selectedStaff, selectStaff, pin, setPin, submit, loading, error, step } = usePinSignIn();
   const canSubmit = !!selectedStaff && pin.length === 4 && !loading;
 
@@ -79,7 +77,6 @@ export default function V16Login() {
           <button type="submit" className="v16-btn primary" data-testid={LOGIN.submit} disabled={!canSubmit}>
             <ArrowRight size={18} />{loading ? 'Please wait…' : BUTTONS[step]}
           </button>
-          <button type="button" className="v16-link" onClick={() => setV16(false)}>Back to the current version</button>
         </form>
       </div>
     </div>

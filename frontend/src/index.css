@@ -114,7 +114,7 @@
   /* ── Trip Planner canvas header ──────────────────────────────── */
   --planner-header-bg:  rgba(6,14,26,0.85);
   --planner-back-link:  rgba(143,179,199,0.75);
-  --planner-separator:  rgba(143,179,199,0.30);
+  --planner-separator:  var(--app-muted);
   --planner-quote-no:   rgba(0,229,255,0.55);
 
   /* ── Trip status colours (text / bg / border) ────────────────── */
@@ -281,7 +281,7 @@ html.light {
   /* Trip Planner canvas header */
   --planner-header-bg:  var(--surface);
   --planner-back-link:  var(--app-muted);
-  --planner-separator:  var(--stroke);
+  --planner-separator:  var(--app-muted);
   --planner-quote-no:   var(--j-cyan);
 
   /* Trip status colours */

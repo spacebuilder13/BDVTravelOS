@@ -463,7 +463,7 @@ export default function Visa() {
             }`}>
             {status}
             {status !== 'All' && (
-              <span className="ml-1 opacity-60">({apps.filter(a => a.status === status).length})</span>
+              <span className="ml-1">({apps.filter(a => a.status === status).length})</span>
             )}
           </button>
         ))}

@@ -151,7 +151,7 @@ export function QuoteList({ quotes, loading, onSelect, onEdit, onDelete, onRefre
                   <td className="px-4 py-3">
                     <p className="text-xs text-[#5b6475] whitespace-nowrap">{fmtDate(q.created_at)}</p>
                     {q.created_by_name && (
-                      <p className="text-[10px] text-[#5b6475]/60 mt-0.5">{q.created_by_name}</p>
+                      <p className="text-[10px] text-[var(--app-muted)] mt-0.5">{q.created_by_name}</p>
                     )}
                   </td>
                   <td className="px-4 py-3" onClick={e => e.stopPropagation()}>

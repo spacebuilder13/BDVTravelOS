@@ -43,8 +43,10 @@ export default function Currency() {
       </div>
       <p className="v16-hint" role="status">
         {feed.status === 'loading' && 'Getting today’s rates…'}
-        {feed.status === 'ready' && `1 ${from} = ${rate.toFixed(4)} ${to}. For guidance only.`}
-        {feed.status === 'failed' && <>Rates could not be loaded. <button type="button" className="v16-link" onClick={load}>Try again</button></>}
+        {feed.status === 'ready' && `1 ${from} = ${rate.toFixed(4)} ${to}. For guidance only. `}
+        {feed.status === 'failed' && <>Rates could not be loaded. <button type="button" className="v16-link" onClick={load}>Try again</button> </>}
+        <a className="v16-link" target="_blank" rel="noopener noreferrer"
+          href={`https://www.xe.com/currencyconverter/convert/?${new URLSearchParams({ Amount: amount || 1, From: from, To: to })}`}>Check on xe.com</a>
       </p>
     </Panel>
   );
