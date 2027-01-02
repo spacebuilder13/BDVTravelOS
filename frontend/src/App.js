@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Toaster } from './components/ui/sonner';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ThemeProvider } from './contexts/ThemeContext';
@@ -24,6 +24,9 @@ import ItineraryDesigner from './pages/ItineraryDesigner';
 import ComingSoon from './pages/ComingSoon';
 import V16Shell from './v16/V16Shell';
 import V16Login from './v16/V16Login';
+import Leads from './v16/leads/Leads';
+import LeadPage from './v16/leads/LeadPage';
+import ClientPage from './v16/leads/ClientPage';
 import './App.css';
 import './v16/v16.css';
 
@@ -55,6 +58,7 @@ function RoleRoute({ roles, children }) {
 function AppRoutes() {
   const { user } = useAuth();
   const { isV16 } = useUiVersion();
+  const location = useLocation();
   const Shell = isV16 ? V16Shell : AppShell;
   const SignIn = isV16 ? V16Login : Login;
   return (
@@ -62,8 +66,9 @@ function AppRoutes() {
       <Route path="/login" element={user && !user.must_change_pin ? <Navigate to="/app/dashboard" replace /> : <SignIn />} />
       <Route path="/app" element={<ProtectedRoute><Shell /></ProtectedRoute>}>
         <Route path="dashboard" element={<Dashboard />} />
-        <Route path="crm" element={<RoleRoute roles={ROLES.crm}><CRM /></RoleRoute>} />
-        <Route path="crm/client/:clientId" element={<RoleRoute roles={ROLES.crm}><ClientProfile /></RoleRoute>} />
+        <Route path="crm" element={<RoleRoute roles={ROLES.crm}>{isV16 ? <Leads /> : <CRM />}</RoleRoute>} />
+        <Route path="crm/client/:clientId" element={<RoleRoute roles={ROLES.crm}>{isV16 ? <ClientPage key={location.pathname} /> : <ClientProfile />}</RoleRoute>} />
+        <Route path="crm/lead/:leadId" element={<RoleRoute roles={ROLES.crm}>{isV16 ? <LeadPage key={location.pathname} /> : <Navigate to="/app/crm" replace />}</RoleRoute>} />
         <Route path="quotations"        element={<RoleRoute roles={ROLES.crm}><Quotations /></RoleRoute>} />
         <Route path="planner"           element={<RoleRoute roles={ROLES.planner}><TripPlanner /></RoleRoute>} />
         <Route path="planner/:tripId"   element={<RoleRoute roles={ROLES.planner}><PlannerCanvas /></RoleRoute>} />
