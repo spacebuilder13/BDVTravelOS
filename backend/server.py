@@ -1556,24 +1556,29 @@ def _paise(value: Decimal) -> float:
     return float(value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
 
-def _price_result(problems: list, currency: str, lines: list, client: dict, internal: dict) -> dict:
-    """`client` is safe to show a client. `internal` holds supplier costs and margin.
+def _price_result(
+    problems: list, currency: str, lines: list, client: dict, internal: dict, workings: dict, per_person: list = (),
+) -> dict:
+    """`client` is safe to show a client. `internal` and `workings` hold supplier costs, for staff only.
 
     With a problem there is no price at all, so a half-filled one can't be quoted.
+    `workings` are the sums behind each row, shown while staff are still filling the sheet.
     """
     if not problems and client["total"] <= 0:
         problems = ["Add priced services to the quote."]
     if problems:
-        return {"ready": False, "problems": problems, "client": None, "internal": None}
+        return {"ready": False, "problems": problems, "client": None, "internal": None, "workings": workings}
     return {
         "ready": True,
         "problems": [],
+        "workings": workings,
         "client": {
             "currency": currency,
             "lines": [
                 {"label": label, "unit_price": _paise(unit), "qty": qty, "amount": _paise(unit * qty)}
                 for label, unit, qty in lines if qty and unit
             ],
+            "per_person": list(per_person),
             **{k: _paise(v) for k, v in client.items()},
         },
         "internal": {k: _paise(v) for k, v in internal.items()},
@@ -1596,7 +1601,7 @@ def _hotel_room_price(rate: PriceRoomRate, nights: int, gst_method: str) -> dict
         sale_gst = rate.charges * 18 / 100 if gst_method == "gst_18_on_charges" else base * 5 / 100
         credit = Decimal(0)
     return {
-        "cost": purchase + supplier_tax, "supplier_tax": supplier_tax, "base": base,
+        "purchase": purchase, "cost": purchase + supplier_tax, "supplier_tax": supplier_tax, "base": base,
         "sale_gst": sale_gst, "credit": credit, "sale": base + sale_gst,
     }
 
@@ -1626,6 +1631,7 @@ def compute_domestic_price(req: DomesticPriceRequest) -> dict:
             lines.append((f"{d.label} · {who.capitalize()}", price, count))
     supplier += documents
 
+    vehicle_sums, hotel_sums = [], [{} for _ in req.hotels]
     transport = zero
     for v in req.vehicles:
         tax = v.cost * v.purchase_gst / 100
@@ -1635,6 +1641,10 @@ def compute_domestic_price(req: DomesticPriceRequest) -> dict:
         sale_gst += gst
         supplier += v.cost + tax
         transport += net + gst
+        vehicle_sums.append({
+            "purchase_gst": _paise(tax), "purchase": _paise(v.cost + tax), "marked_up": _paise(net),
+            "sale_gst": _paise(gst), "total": _paise(net + gst),
+        })
 
     if req.hotels:
         if not req.rooms or t.adults < req.rooms * 2:
@@ -1656,7 +1666,7 @@ def compute_domestic_price(req: DomesticPriceRequest) -> dict:
             rates = [(h, getattr(h, field)) for h in req.hotels]
             has_package = any(r.basis == "package" and r.rate for _, r in rates)
             unit = seat * seats
-            for hotel, rate in rates:
+            for i, (hotel, rate) in enumerate(rates):
                 if rate.basis == "included":
                     if not has_package:
                         problems.append(f"Add a package price for {label.lower()}.")
@@ -1666,6 +1676,7 @@ def compute_domestic_price(req: DomesticPriceRequest) -> dict:
                 p = _hotel_room_price(rate, hotel.nights, req.gst_method)
                 if p["base"] < 0:
                     problems.append(f"The discount is more than the {label.lower()} price.")
+                hotel_sums[i][field] = {k: _paise(v) for k, v in p.items()}
                 unit += p["sale"]
                 supplier += p["cost"] * qty
                 purchase_gst += p["supplier_tax"] * qty
@@ -1704,6 +1715,7 @@ def compute_domestic_price(req: DomesticPriceRequest) -> dict:
             "gst_credit": credit, "gst_payable": sale_gst - credit,
             "margin": total - supplier - sale_gst + credit,
         },
+        {"vehicles": vehicle_sums, "transport": _paise(transport), "hotels": hotel_sums},
     )
 
 
@@ -1770,6 +1782,16 @@ def compute_international_price(req: InternationalPriceRequest) -> dict:
             "purchase_gst": zero, "sale_gst": group("gst"), "gst_credit": zero, "gst_payable": group("gst"),
             "margin": group("charges") + req.airfare_fee + extras - extras_cost,
         },
+        {
+            "roe": float(roe), "land_purchase": _paise(group("net")), "land_purchase_inr": _paise(group("cost")),
+            "charges": _paise(group("charges")), "gst": _paise(group("gst")), "tcs": _paise(group("tcs")),
+            "flights": _paise(group("flights")), "documents": _paise(group("documents")),
+        },
+        [
+            {"who": p["who"], "qty": p["count"], "total": _paise(p["unit"]),
+             **{k: _paise(p[k]) for k in ("flights", "documents", "land", "tcs")}}
+            for p in people
+        ],
     )
 
 

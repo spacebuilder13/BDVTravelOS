@@ -449,6 +449,79 @@ html.v16 .v16-day[aria-pressed=true] .icons svg.v16-ink { color: #fff; }
 }
 @media (max-width: 600px) { .v16-blocks .v16-item { flex-wrap: wrap; } .v16-blocks .v16-item-text { flex: 1 1 60%; } .v16-block-tools { margin-left: auto; } .v16-block-more { margin-left: 0; } .v16-kinds { grid-template-columns: minmax(0, 1fr); } }
 
+/* Trip costing */
+.v16-narrow { max-width: 780px; margin-inline: auto; }
+.v16-wrap { flex-wrap: wrap; }
+.v16-pick { flex-wrap: wrap; margin: 12px 0; }
+.v16-cost { overflow: hidden; }
+.v16-cost > :is(header, summary) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 15px 20px; background: var(--tone); color: #fff; font-weight: 650; }
+.v16-cost > summary { display: list-item; cursor: pointer; }
+.v16-cost > header h2 { display: flex; align-items: center; gap: 10px; color: #fff; font-size: 20px; }
+.v16-cost.flight { --tone: #1356aa; } .v16-cost.visa { --tone: #006785; } .v16-cost.land { --tone: #35459c; } .v16-cost.hotel { --tone: #126596; }
+.v16-cost.activity { --tone: #274cad; } .v16-cost.ride { --tone: #06566b; } .v16-cost.final { --tone: #0a2f63; }
+.v16-cost-body { padding: 20px; }
+.v16-cost-body > * + * { margin-top: 14px; }
+.v16-cost-card { min-width: 0; padding: 16px; border: 1px solid var(--v-line); border-radius: 12px; background: var(--v-bg); }
+.v16-drop { padding: 14px 18px; border: 1px dashed var(--v-edge); border-radius: 12px; }
+.v16-drop .v16-between { flex-wrap: wrap; }
+.v16-drop img { display: block; max-width: 100%; max-height: 420px; margin: 12px 0; border-radius: 8px; }
+.v16-drop .v16-btn { cursor: pointer; }
+label.v16-btn:focus-within { outline: 3px solid var(--v-b); outline-offset: 2px; }
+.v16-lines { border: 1px solid var(--v-line); border-radius: 12px; }
+.v16-lines > .v16-hint { padding: 12px 16px; }
+.v16-line { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: end; gap: 12px; padding: 14px 0; }
+.v16-lines > .v16-line { padding: 14px; }
+.v16-line + .v16-line { border-top: 1px solid var(--v-line); }
+.v16-line.three { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+.v16-line.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.v16-line.service { grid-template-columns: minmax(0, 3fr) repeat(auto-fit, minmax(120px, 1fr)); }
+.v16-line > .v16-btn { justify-self: start; }
+.v16-num { text-align: right; font-weight: 600; color: var(--v-b); font-variant-numeric: tabular-nums; }
+.v16-num::placeholder { font-weight: 400; }
+.v16-sum b { display: block; padding: 11px 0; font-variant-numeric: tabular-nums; }
+.v16-cost-total { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 20px; padding: 14px 16px; border-radius: 10px; background: var(--v-bg); font-weight: 600; }
+.v16-cost-total b { color: var(--v-b); font-variant-numeric: tabular-nums; }
+.v16-grid { position: relative; overflow-x: auto; border: 1px solid var(--v-line); border-radius: 12px; }
+.v16-grid table { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+.v16-grid th { padding: 14px 8px; background: var(--v-t); font-size: 15px; font-weight: 650; text-align: left; white-space: nowrap; }
+.v16-grid td { min-width: 118px; padding: 9px 6px; border-top: 1px solid var(--v-line); background: var(--v-p); white-space: nowrap; }
+.v16-grid td.wide { min-width: 190px; } .v16-grid td.date { min-width: 158px; } .v16-grid td.few { min-width: 84px; }
+.v16-grid .v16-input { padding: 9px 8px; font-size: 16px; }
+.v16-grid.plain :is(th, td) { padding: 11px 14px; }
+.v16-grid.plain :is(th, td):not(:first-child) { text-align: right; }
+.v16-grid.plain td { min-width: 0; }
+.v16-grid .strong td { background: var(--v-bg); font-weight: 700; }
+@media (min-width: 1051px) {
+  .v16-grid:not(.plain) :is(th, td):nth-child(-n+3) { position: sticky; z-index: 1; }
+  .v16-grid:not(.plain) :is(th, td):nth-child(-n+2) { width: 130px; min-width: 130px; max-width: 130px; }
+  .v16-grid:not(.plain) :is(th, td):nth-child(1) { left: 0; } .v16-grid:not(.plain) :is(th, td):nth-child(2) { left: 130px; }
+  .v16-grid:not(.plain) :is(th, td):nth-child(3) { left: 260px; border-right: 1px solid var(--v-edge); }
+}
+.v16-cost-grand { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 20px; padding: 15px 16px; border-radius: 10px; background: #0a2f63; color: #fff; font-size: 19px; font-weight: 700; }
+.v16-cost-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; margin: 0; }
+:is(.v16-cost-facts, .v16-cost-list) > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 10px 0; }
+.v16-cost-facts > div { border-bottom: 1px solid var(--v-line); }
+:is(.v16-cost-facts, .v16-cost-list) dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.v16-cost-list { margin: 0; }
+.v16-cost-client { padding: 16px; border-radius: 12px; background: var(--v-t); }
+.v16-cost-client strong { display: block; font-size: 28px; font-variant-numeric: tabular-nums; }
+.v16-cost .v16-section { margin-inline: 0; }
+.v16-paste { min-height: 170px; max-height: 480px; margin-top: 10px; padding: 12px; overflow: auto; border: 1px solid var(--v-edge); border-radius: 10px; background: var(--v-p); overflow-wrap: anywhere; }
+.v16-paste[data-empty]::before { content: "Paste or type here…"; color: var(--v-hint); }
+.v16-paste:focus-visible { outline: 3px solid var(--v-b); outline-offset: 2px; }
+.v16-paste :is(ul, ol) { padding-left: 24px; } .v16-paste ul { list-style: disc; } .v16-paste ol { list-style: decimal; }
+.v16-paste table { border-collapse: collapse; } .v16-paste :is(td, th) { padding: 6px 8px; border: 1px solid var(--v-line); }
+.v16-fix { margin: 10px 0 0; padding-left: 22px; list-style: disc; color: var(--v-r); }
+:is(.v16-panel.v16-card, .v16-more-cost) > summary { cursor: pointer; font-weight: 650; }
+.v16-costing-note { border-left: 5px solid var(--v-y); }
+@media (max-width: 1250px) { .v16-line { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 830px) {
+  .v16-line, .v16-line.four, .v16-line.service { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .v16-line.service > :first-child { grid-column: 1 / -1; }
+  .v16-cost-body { padding: 14px; }
+  .v16-cost-facts { grid-template-columns: minmax(0, 1fr); }
+}
+
 @media (max-width: 1050px) { .v16-maps { grid-template-columns: minmax(0, 1fr); } .v16-routes { max-height: 420px; } }
 
 @media (max-height: 940px) {

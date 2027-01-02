@@ -110,7 +110,9 @@ def test_blank_child_price_copies_the_adult_and_zero_is_free():
 ])
 def test_unfinished_international_trip_has_no_price(request_, problem):
     r = compute_international_price(request_)
-    assert r == {"ready": False, "problems": [problem], "client": None, "internal": None}
+    assert {k: r[k] for k in r if k != "workings"} == {
+        "ready": False, "problems": [problem], "client": None, "internal": None,
+    }
 
 
 @pytest.mark.parametrize("rate, problem", [
@@ -125,8 +127,22 @@ def test_unfinished_hotel_has_no_price(rate, problem):
 
 def test_client_part_never_carries_costs_or_margin():
     for r in (compute_domestic_price(kerala()), compute_international_price(bali())):
-        assert set(r["client"]) == {"currency", "lines", "flights", "documents", "extras", "land", "tcs", "total"}
+        assert set(r["client"]) == {"currency", "lines", "per_person", "flights", "documents", "extras", "land", "tcs", "total"}
         assert all(set(x) == {"label", "unit_price", "qty", "amount"} for x in r["client"]["lines"])
+        assert all(
+            set(x) == {"who", "qty", "flights", "documents", "land", "tcs", "total"} for x in r["client"]["per_person"]
+        )
+
+
+def test_workings_show_each_row():
+    w = compute_domestic_price(kerala())["workings"]
+    assert w["vehicles"] == [
+        {"purchase_gst": 875, "purchase": 18375, "marked_up": 20875, "sale_gst": 1043.75, "total": 21918.75},
+    ]
+    assert w["hotels"][0]["double_room"]["sale"] == 202634
+    assert w["hotels"][1] == {}
+    w = compute_international_price(bali())["workings"]
+    assert (w["land_purchase"], w["land_purchase_inr"], w["charges"], w["gst"], w["tcs"]) == (1110, 111000, 18000, 6450, 2709)
 
 
 @pytest.mark.parametrize("bad", [{"airfare_fee": -1}, {"airfare_fees": 5}, {"travellers": {"adults": 0}}])

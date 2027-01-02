@@ -1,8 +1,9 @@
 import {
-  BookOpen, BriefcaseBusiness, Car, Compass, FileCheck, Globe,
+  BookOpen, BriefcaseBusiness, Calculator, Car, Compass, FileCheck, Globe,
   LayoutGrid, Map, Settings, Users,
 } from 'lucide-react';
 import { ROLES } from '../constants/roles';
+import { NEW_COSTING } from '../constants/features';
 
 // roles: null means everyone who is signed in.
 export const NAV_SECTIONS = [
@@ -12,6 +13,7 @@ export const NAV_SECTIONS = [
       { id: 'dashboard', label: 'Dashboard',          icon: LayoutGrid,        path: '/app/dashboard', roles: null },
       { id: 'crm',       label: 'Leads & Clients',    icon: Users,             path: '/app/crm',       roles: ROLES.crm },
       { id: 'planner',   label: 'Trip Planner',       icon: BriefcaseBusiness, path: '/app/planner',   roles: ROLES.planner },
+      ...(NEW_COSTING ? [{ id: 'costing', label: 'Trip Costing', icon: Calculator, path: '/app/costing', roles: ROLES.planner }] : []),
       { id: 'itinerary', label: 'Itinerary Designer', icon: BookOpen,          path: '/app/itinerary', roles: ROLES.planner },
     ],
   },
