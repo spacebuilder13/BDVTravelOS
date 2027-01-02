@@ -7,7 +7,6 @@ import { ROLES } from './constants/roles';
 import Quotations from './pages/Quotations';
 import TripPlanner from './pages/TripPlanner';
 import PlannerCanvas from './pages/PlannerCanvas';
-import Visa from './pages/Visa';
 import Browser from './pages/Browser';
 import Settings from './pages/Settings';
 import AIAssistant from './pages/AIAssistant';
@@ -17,6 +16,8 @@ import V16Shell from './v16/V16Shell';
 import V16Login from './v16/V16Login';
 import V16Dashboard from './v16/dashboard/Dashboard';
 import V16Transport from './v16/transport/Transport';
+import VisaDesk from './v16/visa/VisaDesk';
+import VisaPage from './v16/visa/VisaPage';
 import V16Maps from './v16/maps/Maps';
 import Leads from './v16/leads/Leads';
 import LeadPage from './v16/leads/LeadPage';
@@ -64,7 +65,8 @@ function AppRoutes() {
         <Route path="planner"           element={<RoleRoute roles={ROLES.planner}><TripPlanner /></RoleRoute>} />
         <Route path="planner/:tripId"   element={<RoleRoute roles={ROLES.planner}><PlannerCanvas /></RoleRoute>} />
         <Route path="itinerary" element={<RoleRoute roles={ROLES.planner}><ItineraryDesigner /></RoleRoute>} />
-        <Route path="visa" element={<RoleRoute roles={ROLES.visa}><Visa /></RoleRoute>} />
+        <Route path="visa" element={<RoleRoute roles={ROLES.visa}><VisaDesk /></RoleRoute>} />
+        <Route path="visa/:visaId" element={<RoleRoute roles={ROLES.visa}><VisaPage key={location.pathname} /></RoleRoute>} />
         <Route path="transport" element={<RoleRoute roles={ROLES.transport}><V16Transport /></RoleRoute>} />
         <Route path="maps" element={<RoleRoute roles={ROLES.research}><V16Maps /></RoleRoute>} />
         <Route path="browser" element={<RoleRoute roles={ROLES.research}><Browser /></RoleRoute>} />
